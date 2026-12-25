@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QPointF, QSettings, Qt
+from PySide6.QtCore import QMimeData, QPointF, QSettings, Qt, QUrl
+from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -18,10 +19,12 @@ from pi_adjust.widgets import (
     ROOT,
     Conditions,
     HtmlDialog,
+    Inputs,
     Performance,
     PortDialog,
     theme,
     tutorial,
+    with_extension,
 )
 
 
@@ -74,6 +77,45 @@ def test_ports_pair_and_manual_selection(app, window, monkeypatch):
     d.accept()
     assert d.ports[8].dut and not d.ports[0].dut
     assert all(port.index == k for k, port in enumerate(d.ports))
+
+
+def test_net_edit_fills_channel_and_site(window):
+    p = window.project
+    d = PortDialog(window, p.board, p.rows, p.ports)
+    row = d.order.index(0)
+    d.grid.item(row, 3).setText("VIO/2")
+    assert [d.grid.item(row, j).text() for j in (4, 5, 6)] == ["VIO", "2", "수동 수정"]
+    # A name without a SITE suffix leaves the user's channel and SITE alone.
+    d.grid.item(row, 5).setText("7")
+    d.grid.item(row, 3).setText("PLAIN")
+    assert [d.grid.item(row, j).text() for j in (4, 5)] == ["VIO", "7"]
+
+
+def test_dotted_names_keep_every_part_and_two_spd_drop(window, monkeypatch, tmp_path):
+    assert with_extension(tmp_path / "board_v1.1", ".spd").name == "board_v1.1.spd"
+    assert with_extension(tmp_path / "board.SPD", ".spd").name == "board.SPD"
+    assert with_extension("review.2026.12", ".html").name == "review.2026.12.html"
+    seen = []
+    monkeypatch.setattr(Inputs, "exec", lambda d: seen.append([f.text() for f in d.fields]) or 0)
+    monkeypatch.setattr(window, "load", lambda *paths: seen.append(paths))
+
+    def drop(*names):
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(tmp_path / name)) for name in names])
+        window.dropEvent(
+            QDropEvent(
+                QPointF(5, 5),
+                Qt.DropAction.CopyAction,
+                mime,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+
+    drop("first.spd", "second.SPD")
+    assert seen == [[str(tmp_path / "first.spd"), ""]]
+    drop("sweep.S12P", "first.spd")
+    assert seen[1] == (tmp_path / "first.spd", tmp_path / "sweep.S12P")
 
 
 def test_async_load_with_out_of_range_target(window, monkeypatch):

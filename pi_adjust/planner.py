@@ -29,8 +29,31 @@ def deviation(values):
     return 100 * (values.max(axis=0) - mean) / mean
 
 
+def snap(samples, hz) -> np.ndarray:
+    """Move a request onto the sample it equals up to unit-conversion rounding.
+
+    0.0082 GHz × 1e9 and 8.2 MHz × 1e6 differ in the last bits. Without this an
+    exact sample is reported as interpolated and the first sample as out of range.
+    """
+    samples = np.asarray(samples, dtype=float)
+    hz = np.array(hz, dtype=float, ndmin=1)
+    if samples.size:
+        upper = np.clip(np.searchsorted(samples, hz), 0, samples.size - 1)
+        for index in (np.maximum(upper - 1, 0), upper):
+            near = np.isclose(hz, samples[index], rtol=1e-9, atol=0)
+            hz[near] = samples[index][near]
+    return hz
+
+
+def covers(samples, hz) -> bool:
+    """True when every request lies inside the sweep. No extrapolation."""
+    hz = snap(samples, hz)
+    return bool(len(samples) and hz.size and samples[0] <= hz.min() and hz.max() <= samples[-1])
+
+
 def sample(network: Network, hz: np.ndarray) -> np.ndarray:
-    if min(hz) < network.hz[0] or max(hz) > network.hz[-1]:
+    hz = snap(network.hz, hz)
+    if not covers(network.hz, hz):
         raise ValueError(
             f"Touchstone 범위를 벗어난 목표입니다. "
             f"측정 범위 {network.hz[0] / 1e6:g} ~ {network.hz[-1] / 1e6:g} MHz"
@@ -276,7 +299,7 @@ def plan(
         for t in targets
     ):
         raise ValueError("주파수는 양수, 목표 편차는 0 이상으로 입력하세요.")
-    hz = np.array([t.mhz * 1e6 for t in targets])
+    hz = snap(network.hz, [t.mhz * 1e6 for t in targets])
     limits = np.array([t.percent for t in targets])
     base = sample(network, hz)
     groups = defaultdict(list)

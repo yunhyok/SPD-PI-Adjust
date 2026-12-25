@@ -30,6 +30,8 @@ def test_cuda_failure_uses_cpu_and_gives_reason(monkeypatch):
     def fail(_):
         raise CudaError("no device")
 
+    # Skip the driver lookup so the fallback is also exercised on a PC without NVIDIA.
+    monkeypatch.setattr(Cuda, "__init__", lambda self: None)
     monkeypatch.setattr(Cuda, "__enter__", fail)
     with Inverter(Engine(1, "cuda")) as backend:
         a = np.array([[[1j, 2j], [2, 1]]])

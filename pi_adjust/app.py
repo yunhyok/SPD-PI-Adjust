@@ -29,7 +29,7 @@ from . import __version__
 from .artwork import read_artwork
 from .compute import Engine
 from .matching import choose, match_ports, selection_issue
-from .planner import Target
+from .planner import Target, covers
 from .project import Project, report
 from .spd import export_spd
 from .spice import format_cap
@@ -52,6 +52,7 @@ from .widgets import (
     table,
     theme,
     tutorial,
+    with_extension,
 )
 
 GREEN = "#76ddbb"
@@ -444,8 +445,10 @@ class Window(QMainWindow):
         if self.job:
             return
         files = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
-        spd = next((f for f in files if f.suffix.lower() == ".spd"), None)
-        ts = next((f for f in files if f.suffix.lower().startswith((".s", ".ts")) and f != spd), None)
+        kinds = [(f, f.suffix.lower()) for f in files]
+        spd = next((f for f, kind in kinds if kind == ".spd"), None)
+        # A second SPD is not a sweep. Leave the Touchstone field for the user.
+        ts = next((f for f, kind in kinds if kind != ".spd" and kind.startswith((".s", ".ts"))), None)
         if spd and ts:
             self.load(spd, ts)
         else:
@@ -490,7 +493,7 @@ class Window(QMainWindow):
             ports = dialog.ports
         targets, larger = self.targets, self.larger
         hz = project.network.hz
-        if any(not hz[0] <= t.mhz * 1e6 <= hz[-1] for t in targets):
+        if not covers(hz, [t.mhz * 1e6 for t in targets]):
             goals = Conditions(self, targets, larger, hz)
             if not goals.exec():
                 return
@@ -920,7 +923,7 @@ class Window(QMainWindow):
         )[0]
         if not filename:
             return
-        out = Path(filename).with_suffix(".spd")
+        out = with_extension(filename, ".spd")
         if not self.confirm(
             "제거 목록 확인",
             f"전체 채널에서 {len(refs)}개를 비활성화합니다.\n"
