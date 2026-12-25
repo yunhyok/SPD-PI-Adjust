@@ -68,7 +68,7 @@ python -m venv .venv
 
 ### 릴리즈
 
-GitHub Actions의 **Build and release** 워크플로(`.github/workflows/release.yml`)가 같은 `packaging/build.ps1`을 Windows 러너에서 실행합니다. Pull request에서는 테스트, 번들 자체 검사, 설치 파일 생성까지 확인하고 산출물을 14일간 보관합니다. 러너에는 NVIDIA GPU가 없으므로 CUDA 실행 경로는 GPU가 있는 PC에서 `--self-test-cuda`로 확인합니다.
+GitHub Actions의 **Build and release** 워크플로(`.github/workflows/release.yml`)가 같은 `packaging/build.ps1`을 Windows 러너에서 실행합니다. Pull request에서는 테스트, 번들 자체 검사, 설치 파일 생성, 설치 파일의 무인 설치와 설치본 자체 검사까지 확인하고 산출물을 14일간 보관합니다. 러너에는 NVIDIA GPU가 없으므로 CUDA 실행 경로는 GPU가 있는 PC에서 `--self-test-cuda`로 확인합니다.
 
 1. `pi_adjust/__init__.py`, `docs/help.html`, `packaging/installer.iss`, `packaging/notices/THIRD_PARTY_NOTICES.txt`의 버전을 올리고 `CHANGELOG.md` 맨 위에 해당 버전의 절을 추가합니다. `tests/test_packaging.py`가 서로 일치하는지 검사합니다.
 2. main에 병합한 뒤 Actions에서 **Build and release → Run workflow**를 main에서 `publish`를 켜고 실행합니다. 빌드가 통과하면 워크플로가 `v<버전>` 태그와 릴리즈를 만들고 설치 파일, HTML 안내서, SHA-256 목록을 올립니다. 같은 버전의 태그가 이미 있으면 빌드 전에 중단합니다.

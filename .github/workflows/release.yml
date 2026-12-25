@@ -70,6 +70,29 @@ jobs:
         shell: pwsh
         run: .\packaging\build.ps1
 
+      # Installs the Setup that was just built and runs the installed copy, so a
+      # broken installer script fails here and not on a user's PC.
+      - name: Silent install and installed self-test
+        shell: pwsh
+        run: |
+          $setup = (Get-Item 'dist\SPD-PI-Adjust-*-Setup-x64.exe').FullName
+          $target = Join-Path $env:RUNNER_TEMP 'SPD PI Adjust'
+          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
+          $install = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"", "/LOG=`"$log`""
+          )
+          if ($install.ExitCode) {
+            if (Test-Path $log) { Get-Content $log -Tail 40 }
+            throw "Setup failed ($($install.ExitCode))"
+          }
+          foreach ($name in 'SPD PI Adjust.exe', 'notices\THIRD_PARTY_NOTICES.txt', 'unins000.exe') {
+            if (!(Test-Path -LiteralPath (Join-Path $target $name))) { throw "Not installed: $name" }
+          }
+          $check = Start-Process -FilePath (Join-Path $target 'SPD PI Adjust.exe') `
+            -ArgumentList '--self-test' -Wait -PassThru
+          if ($check.ExitCode) { throw "Installed self-test failed ($($check.ExitCode))" }
+          "Installed to $target. Installed self-test passed."
+
       - uses: actions/upload-artifact@v7
         with:
           name: SPD-PI-Adjust-${{ steps.version.outputs.version }}
