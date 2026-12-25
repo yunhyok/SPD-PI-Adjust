@@ -221,6 +221,40 @@ def test_map_checkboxes_export_reload(app, window, monkeypatch, tmp_path):
     assert sum(not c.active for c in reopened.caps) == 13
 
 
+def test_full_sweep_toggle_and_board_faces(app, window):
+    w = window
+    hz = w.project.network.hz
+    target = w.targets[0].mhz
+    assert w.sweep.focus and not w.wide.isChecked() and w.wide.isCheckable()
+    w.sweep.grab()
+    _, lo, hi = w.sweep.scale_info
+    assert target / 1.5 < 10**lo < target < 10**hi < target * 1.5
+    w.wide.click()
+    w.sweep.grab()
+    _, lo, hi = w.sweep.scale_info
+    assert not w.sweep.focus and w.wide.isChecked()
+    assert (10**lo * 1e6, 10**hi * 1e6) == pytest.approx((hz[hz > 0].min(), hz.max()))
+    assert f"{hz.max() / 1e6:.6g} MHz 전체({(hz > 0).sum():,}점)" in w.wide.toolTip()
+    w.wide.click()
+    assert w.sweep.focus
+    w.visual.setCurrentIndex(1)
+    assert w.wide.isHidden() and w.face.isEnabled() and w.around.isChecked()
+    assert [w.face.itemText(i) for i in range(w.face.count())] == ["전체 면", "Top", "Bottom", "Bottom (반전)"]
+    assert w.map.context and len(w.project.board.parts) == 86
+    w.face.setCurrentIndex(3)
+    assert (w.map.side, w.map.mirror) == ("Bottom", True) and not w.map.grab().isNull()
+    # Every demo decap sits on the top face, so centring one turns the board back over.
+    w.detail.setCurrentIndex(1)
+    w.center_cap(0, 2)
+    assert (w.map.side, w.map.mirror, w.face.currentText()) == ("Top", False, "Top")
+    assert w.map.selected == w.caps.item(0, 2).text()
+    w.around.click()
+    assert not w.map.context and not w.map.grab().isNull()
+    w.around.click()
+    w.face.setCurrentIndex(0)
+    assert w.map.context and w.map.side == ""
+
+
 def test_html_offline(window, tmp_path, monkeypatch):
     page = tutorial()
     assert page.count("data:image/png;base64,") == 5

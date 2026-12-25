@@ -93,6 +93,8 @@ def theme(app):
     QPushButton:hover,QComboBox:hover {background:#444b56;border-color:#8494a8}
     QPushButton[primary="true"] {background:#386cb0;border-color:#5483c2;color:white;font-weight:600}
     QPushButton[primary="true"]:hover {background:#447ec8}
+    QPushButton:checked {background:#2f5a8c;border-color:#78b1fa;color:white}
+    QPushButton:checked:hover {background:#3a6aa3}
     QPushButton:pressed {background:#2c5586}
     QPushButton:disabled,QComboBox:disabled,QDoubleSpinBox:disabled {background:#292d33;color:#939da9;border-color:#454c58}
     QTabWidget::pane {border:1px solid #414752;background:#24272d}

@@ -15,9 +15,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QToolTip, QWidget
 
+from .placement import surface
+
 COLORS = ("#72b6ff", "#48d3bb", "#ffba71", "#ce9bff", "#fc879c", "#dbdb7a", "#9fbcff", "#9bd684")
 CENTER = Qt.AlignmentFlag.AlignCenter
 BG = "#15181d"
+FACES = ("Bottom", "", "Top")  # painted in this order, so the top face lies over the bottom one
 
 
 def ticks(lo, hi, pixels):
@@ -185,14 +188,26 @@ class Sweep(QWidget):
 class LayoutView(QWidget):
     picked = Signal(str)
     toggle = Signal(str)
+    faced = Signal(str)  # the view changed face to keep the selected decap in sight
     origin = None
     selected = ""
     channel = None
+    board = None
     layer = ""
     zoom = 1.0
     start = None
+    side = ""
+    mirror = False
+    context = True
+    close = False
+    extent = None
+    caps = ()
+    pads = ()
 
     def set_data(self, board, channel, site=""):
+        if board is not self.board:
+            self.board = board
+            self.read_parts(board.parts)
         self.channel = channel
         self.caps = []
         self.pads = []
@@ -203,8 +218,97 @@ class LayoutView(QWidget):
                 continue
             self.caps.extend((c, i) for c in rail.caps)
             self.pads.extend((QPointF(x, y), i) for x, y in board.pads.get(rail.port.net, ()))
+        self.shown = {c.ref: c for c, _ in self.caps}
+        self.others = {side: QPainterPath() for side in FACES}
+        for ref, (polygon, side) in self.bodies.items():
+            if ref not in self.shown:
+                self.others[side].addPolygon(polygon)
+                self.others[side].closeSubpath()
+        self.close = bool(site)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.fit()
+
+    def read_parts(self, parts):
+        """Turn the board's parts into paths once; a channel change only repaints them."""
+        self.faces = {
+            side: {"pads": {}, "pins": QPolygonF(), "bodies": QPainterPath(), "bounds": QPainterPath()}
+            for side in FACES
+        }
+        self.bodies = {}
+        self.facing = {}  # decap RefDes -> face
+        self.landed = {}  # pin position -> faces it has a pad on
+        self.boxes = []
+        self.extent = None
+        # One path holding every pad takes seconds to rasterise; a path per tile takes a fraction.
+        xy = [(pad.x + pad.dx, pad.y + pad.dy) for part in parts for pad in part.pads]
+        span = np.ptp(xy, axis=0).max() if xy else 0.0
+        self.tile = tile = max(1.0, float(span) / 48)
+        reach = 0.0
+        for part in parts:
+            box = QRectF()
+            for pad in part.pads:
+                face = self.faces[pad.side]
+                x, y = pad.x + pad.dx, pad.y + pad.dy
+                path = face["pads"].get((x // tile, y // tile))
+                if path is None and (pad.diameter or pad.points):
+                    path = face["pads"][x // tile, y // tile] = QPainterPath()
+                    path.setFillRule(Qt.FillRule.WindingFill)
+                if pad.diameter:
+                    r = pad.diameter / 2
+                    path.addEllipse(QPointF(x, y), r, r)
+                    box |= QRectF(x - r, y - r, 2 * r, 2 * r)
+                    reach = max(reach, r)
+                elif pad.points:
+                    polygon = QPolygonF([QPointF(x, y) for x, y in pad.points])
+                    path.addPolygon(polygon)
+                    path.closeSubpath()
+                    land = polygon.boundingRect()
+                    box |= land
+                    reach = max(reach, land.width(), land.height())
+                else:
+                    face["pins"].append(QPointF(pad.x, pad.y))
+                    # A bare pin has no size; a hair of area keeps it in the bounding boxes.
+                    box |= QRectF(pad.x - 1e-6, pad.y - 1e-6, 2e-6, 2e-6)
+                if pad.side:
+                    self.landed.setdefault((pad.x, pad.y), set()).add(pad.side)
+            if part.outline:
+                polygon = QPolygonF([QPointF(x, y) for x, y in part.outline])
+                box = polygon.boundingRect()
+                if part.kind == "cap":
+                    self.bodies[part.ref] = (polygon, part.side)
+                else:
+                    self.faces[part.side]["bodies"].addPolygon(polygon)
+                    self.faces[part.side]["bodies"].closeSubpath()
+            elif part.kind != "cap" and len(part.pads) > 1:
+                # Without a body the extent of the pins stands in, dashed so it is not read as one.
+                self.faces[part.side]["bounds"].addRect(box)
+            if part.kind == "cap":
+                self.facing[part.ref] = part.side
+            if not box.isNull():
+                self.boxes.append((box, part))
+                self.extent = box if self.extent is None else self.extent | box
+        self.has_faces = any(part.side for part in parts)
+        # How many tiles a pad can reach beyond the one that holds its centre.
+        self.reach = int(reach // tile) + 1
+
+    def face_of(self, cap):
+        return self.facing.get(cap.ref) or surface(cap.layer)
+
+    def shows(self, side):
+        """Parts of unknown face stay out of the single-face views instead of guessing one."""
+        return not self.side or side == self.side
+
+    def shows_cap(self, cap):
+        # The decaps under review must never vanish: an unknown face is shown on both.
+        return not self.side or self.face_of(cap) in ("", self.side)
+
+    def set_face(self, side, mirror=False):
+        self.side, self.mirror = side, bool(side == "Bottom" and mirror)
+        self.update()
+
+    def set_context(self, enabled):
+        self.context = enabled
         self.fit()
 
     def set_artwork(self, artwork):
@@ -225,16 +329,29 @@ class LayoutView(QWidget):
                 path.closeSubpath()
         self.fit()
 
-    def fit(self):
-        xy = [(c.x, c.y) for c, _ in self.caps] + [(pt.x(), pt.y()) for pt, _ in self.pads]
+    def fit(self, close=None):
+        """Frame the whole board, or just the chosen SITE when ``close``; ``None`` keeps the last choice."""
+        if close is not None:
+            self.close = bool(close)
+        if not self.channel:
+            return
+        frame = QRectF()
+        for c, _ in self.caps:
+            for x, y in ((c.x, c.y), (c.gx, c.gy)):
+                if x is not None and y is not None:
+                    frame |= QRectF(x - 0.5, y - 0.5, 1, 1)
+        for pt, _ in self.pads:
+            frame |= QRectF(pt.x() - 0.5, pt.y() - 0.5, 1, 1)
         for path in self.paths.values():
-            r = path.boundingRect()
-            xy.extend([(r.left(), r.top()), (r.right(), r.bottom())])
-        if xy:
-            (l, b), (r, t) = np.min(xy, axis=0), np.max(xy, axis=0)
-            self.bounds = QRectF(l - 0.5, b - 0.5, r - l + 1, t - b + 1)
-        else:
-            self.bounds = QRectF(-1, -1, 2, 2)
+            frame |= path.boundingRect().adjusted(-0.5, -0.5, 0.5, 0.5)
+        if self.context and self.extent is not None:
+            if not self.close or frame.isNull():
+                frame |= self.extent.adjusted(-0.5, -0.5, 0.5, 0.5)
+            else:
+                # Leave room for the neighbouring parts that give the SITE its bearings.
+                grow = 0.12 * max(frame.width(), frame.height())
+                frame = frame.adjusted(-grow, -grow, grow, grow)
+        self.bounds = frame if not frame.isNull() else QRectF(-1, -1, 2, 2)
         self.origin = self.bounds.center()
         self.zoom = 1
         self.update()
@@ -242,7 +359,7 @@ class LayoutView(QWidget):
     def transform(self):
         s = (
             max(
-                1,
+                0.02,
                 min(
                     (self.width() - 38) / self.bounds.width(),
                     (self.height() - 38) / self.bounds.height(),
@@ -252,31 +369,79 @@ class LayoutView(QWidget):
         )
         t = QTransform()
         t.translate(self.width() / 2, self.height() / 2)
-        t.scale(s, -s)
+        t.scale(-s if self.mirror else s, -s)
         t.translate(-self.origin.x(), -self.origin.y())
         return t
 
     def focus_ref(self, ref, center=False):
         self.selected = ref
-        if center:
-            for c, _ in self.caps:
-                if c.ref == ref:
+        for c, _ in self.caps:
+            if c.ref == ref:
+                if not self.shows_cap(c):
+                    self.set_face(self.face_of(c))
+                    self.faced.emit(self.side)
+                if center:
                     self.origin = QPointF(c.x, c.y)
                     self.zoom = max(self.zoom, min(100, self.bounds.width() / 4))
-                    break
+                break
         self.update()
+
+    def paint_parts(self, p, s, sides):
+        """Pads, bodies and pin extents of every part on the given faces, under the decaps."""
+        world = p.transform().inverted()[0].mapRect(QRectF(self.rect()))
+        lo_x, hi_x = world.left() // self.tile - self.reach, world.right() // self.tile + self.reach
+        lo_y, hi_y = world.top() // self.tile - self.reach, world.bottom() // self.tile + self.reach
+        for side in sides:
+            if not self.shows(side):
+                continue
+            face = self.faces[side]
+            under = not self.side and side == "Bottom"
+            pad = QColor("#333b46" if under else "#4a5464")
+            line = QColor("#586372" if under else "#8a96a8")
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(pad)
+            for (i, j), path in face["pads"].items():
+                if lo_x <= i <= hi_x and lo_y <= j <= hi_y:
+                    p.drawPath(path)
+            if not face["pins"].isEmpty():
+                dot = QPen(pad, max(2.0, min(5.0, s * 0.12)))
+                dot.setCosmetic(True)
+                dot.setCapStyle(Qt.PenCapStyle.RoundCap)
+                p.setPen(dot)
+                p.drawPoints(face["pins"])
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(line, 0, Qt.PenStyle.DashLine))
+            p.drawPath(face["bounds"])
+            p.setPen(QPen(line, 0, Qt.PenStyle.DashLine if under else Qt.PenStyle.SolidLine))
+            p.drawPath(face["bodies"])
+            # Decaps of other channels and SITEs: present on the board, not part of this review.
+            p.setBrush(QColor("#262c34"))
+            p.drawPath(self.others[side])
+
+    def paint_labels(self, p, tf):
+        p.setPen(QColor("#9aa7b9"))
+        view = QRectF(self.rect())
+        metrics = p.fontMetrics()
+        for box, part in self.boxes:
+            if part.kind == "cap" or not self.shows(part.side):
+                continue
+            r = tf.mapRect(box)
+            if r.width() < metrics.horizontalAdvance(part.ref) + 4 or r.height() < 12 or not r.intersects(view):
+                continue
+            p.drawText(QPointF(max(r.left(), 4) + 1, max(r.top() - 4, metrics.ascent() + 2)), part.ref)
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(BG))
         if not self.channel:
             return
-        if not self.pads and not self.caps and not self.paths:
+        context = self.context and self.extent is not None
+        if not self.pads and not self.caps and not self.paths and not context:
             p.setPen(QColor("#cad3de"))
             p.drawText(self.rect(), CENTER, "이 NET의 좌표를 확인할 수 없습니다.")
             return
         tf = self.transform()
-        s = tf.m11()
+        s = abs(tf.m11())
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setTransform(tf)
         step = 10 ** math.floor(math.log10(90 / s))
@@ -289,6 +454,9 @@ class LayoutView(QWidget):
             p.drawLine(QPointF(x, world.top()), QPointF(x, world.bottom()))
         for y in np.arange(math.floor(world.top() / step) * step, world.bottom(), step):
             p.drawLine(QPointF(world.left(), y), QPointF(world.right(), y))
+        if context:
+            # The far face goes under the copper so that it cannot hide the net being reviewed.
+            self.paint_parts(p, s, FACES[:1])
         for (layer, negative, width), path in sorted(self.paths.items()):
             if self.layer and layer != self.layer:
                 continue
@@ -296,20 +464,41 @@ class LayoutView(QWidget):
             p.setPen(QPen(fill, width) if width else Qt.PenStyle.NoPen)
             p.setBrush(Qt.BrushStyle.NoBrush if width else fill)
             p.drawPath(path)
+        if context:
+            self.paint_parts(p, s, FACES[1:])
         p.resetTransform()
         p.setFont(QFont(self.font().family(), 9))
-        for pt, i in self.pads:
+        if context:
+            self.paint_labels(p, tf)
+        # A DUT pad of unknown face is kept: hiding the reference point would mislead more than showing it.
+        pads = [
+            (pt, i)
+            for pt, i in self.pads
+            if not self.side or self.side in self.landed.get((pt.x(), pt.y()), (self.side,))
+        ]
+        caps = [(c, i) for c, i in self.caps if self.shows_cap(c)]
+        for pt, i in pads:
             a = tf.map(pt)
             p.setBrush(QColor(COLORS[i % len(COLORS)]))
             p.setPen(QPen(QColor("#e2efff"), 1))
             w = max(3, min(10, s * 0.058))
             p.drawRect(QRectF(a.x() - w, a.y() - w, w * 2, w * 2))
-        for c, i in self.caps:
+        for c, i in caps:
             a = tf.map(QPointF(c.x, c.y))
             b = tf.map(QPointF(c.gx, c.gy)) if c.gx is not None and c.gy is not None else a
             rad = max(2.6, min(7, s * 0.075))
             changed = c.ref in self.channel.removed
             color = QColor("#ff8585" if changed else ("#5fdaa9" if c.active else "#929bad"))
+            body = self.bodies.get(c.ref) if context else None
+            if body:
+                # The real footprint, once it is large enough to tell apart from the marker.
+                outline = tf.map(body[0])
+                if outline.boundingRect().width() > 4 * rad:
+                    tint = QColor(color)
+                    tint.setAlpha(38)
+                    p.setPen(QPen(color, 1))
+                    p.setBrush(tint)
+                    p.drawPolygon(outline)
             p.setPen(QPen(color, max(2, rad), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             p.drawLine(a, b)
             p.setPen(QPen(color, 1.5))
@@ -330,16 +519,23 @@ class LayoutView(QWidget):
                 p.drawEllipse(a, rad + 5, rad + 5)
                 p.drawText(a + QPointF(11, -11), c.ref)
         if self.selected:
-            for c, i in self.caps:
+            for c, i in caps:
                 if self.selected == c.ref:
                     a = tf.map(QPointF(c.x, c.y))
-                    pads = [tf.map(pt) for pt, idx in self.pads if idx == i]
-                    if pads:
+                    near = [tf.map(pt) for pt, idx in pads if idx == i]
+                    if near:
                         p.setPen(QPen(QColor("#ffdc79"), 1.5, Qt.PenStyle.DashLine))
                         p.drawLine(
-                            a, min(pads, key=lambda pt: math.hypot(pt.x() - a.x(), pt.y() - a.y()))
+                            a, min(near, key=lambda pt: math.hypot(pt.x() - a.x(), pt.y() - a.y()))
                         )
                     break
+        if self.side:
+            p.setPen(QColor("#cad3de"))
+            p.drawText(
+                QPointF(12, 20), self.side.upper() + ("  ·  아래에서 본 모습(좌우 반전)" if self.mirror else "")
+            )
+            if not pads and not caps and not any(self.shows(part.side) for _, part in self.boxes):
+                p.drawText(self.rect(), CENTER, "이 면에 표시할 부품·패드 좌표가 없습니다.")
         p.fillRect(QRectF(8, self.height() - 32, 147, 26), QColor("#d615181d"))
         p.setPen(QPen(QColor("#e7edf5"), 2))
         p.drawLine(QPointF(14, self.height() - 18), QPointF(14 + step * s, self.height() - 18))
@@ -350,6 +546,8 @@ class LayoutView(QWidget):
         distance = 11
         t = self.transform()
         for c, _ in self.caps:
+            if not self.shows_cap(c):
+                continue
             a = t.map(QPointF(c.x, c.y))
             b = t.map(QPointF(c.gx, c.gy)) if c.gx is not None else a
             v = b - a
@@ -358,7 +556,26 @@ class LayoutView(QWidget):
             d = math.hypot(diff.x(), diff.y())
             if d < distance:
                 distance, best = d, c
+        if best is None and self.context:
+            # Away from the pin marker the drawn footprint still belongs to its decap.
+            point = t.inverted()[0].map(pos)
+            for ref, c in self.shown.items():
+                body = self.bodies.get(ref)
+                if body and self.shows_cap(c) and body[0].containsPoint(point, Qt.FillRule.OddEvenFill):
+                    return c
         return best
+
+    def part_at(self, pos):
+        """Smallest part of the faces in view under the pointer, so a small part wins over its socket."""
+        if not self.context:
+            return None
+        point = self.transform().inverted()[0].map(pos)
+        under = [
+            (box.width() * box.height(), part.ref, part)
+            for box, part in self.boxes
+            if part.ref not in self.shown and self.shows(part.side) and box.contains(point)
+        ]
+        return min(under, key=lambda found: found[:2])[2] if under else None
 
     def wheelEvent(self, e):
         if not self.origin:
@@ -380,6 +597,7 @@ class LayoutView(QWidget):
             self.update()
         elif self.channel:
             c = self.hit(e.position())
+            part = None if c else self.part_at(e.position())
             if c:
                 state = (
                     "제거 예정" if c.ref in self.channel.removed else ("장착" if c.active else "비활성")
@@ -387,6 +605,17 @@ class LayoutView(QWidget):
                 QToolTip.showText(
                     e.globalPosition().toPoint(),
                     f"{c.ref}   {state}\n{c.net}   {c.part}\nX {c.x:.4f}  Y {c.y:.4f} mm",
+                    self,
+                )
+            elif part:
+                role = {
+                    "cap": "다른 채널·SITE 또는 조정 대상이 아닌 커패시터",
+                    "dut": "DUT",
+                    "lga": "LGA",
+                }.get(part.kind, "일반 부품")
+                QToolTip.showText(
+                    e.globalPosition().toPoint(),
+                    f"{part.ref}   {part.model}\n{role}   {part.side or '면 미확인'}   핀 {len(part.pads):,}개",
                     self,
                 )
             else:
@@ -405,4 +634,4 @@ class LayoutView(QWidget):
             if c:
                 self.toggle.emit(c.ref)
             else:
-                self.fit()
+                self.fit(False)

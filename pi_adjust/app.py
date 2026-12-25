@@ -268,11 +268,11 @@ class Window(QMainWindow):
         self.sweep = Sweep()
         self.sweep.setMinimumHeight(120)
         self.visual.addTab(self.sweep, "PI 곡선")
-        self.near = QCheckBox("목표 확대")
-        self.near.setChecked(True)
-        self.near.toggled.connect(self.zoom_sweep)
-        self.visual.setCornerWidget(self.near)
-        self.visual.currentChanged.connect(lambda i: self.near.setVisible(i == 0))
+        self.wide = button("전체 주파수", self.widen_sweep)
+        self.wide.setCheckable(True)
+        self.wide.setAccessibleName("PI 곡선을 Touchstone 전체 주파수로 표시")
+        self.visual.setCornerWidget(self.wide)
+        self.visual.currentChanged.connect(lambda i: self.wide.setVisible(i == 0))
         self.make_layout_view()
         self.make_model_view()
         lower, lo = page()
@@ -311,16 +311,39 @@ class Window(QMainWindow):
         self.layer = combo("구리층 선택")
         self.layer.currentTextChanged.connect(self.layer_changed)
         self.copper = button("구리층 읽기", self.read_copper)
+        self.face = combo("배치면")
+        for text, side, mirror in (
+            ("전체 면", "", False),
+            ("Top", "Top", False),
+            ("Bottom", "Bottom", False),
+            ("Bottom (반전)", "Bottom", True),
+        ):
+            self.face.addItem(text, (side, mirror))
+        self.face.currentIndexChanged.connect(self.face_changed)
+        self.around = button("주변 부품", self.show_around)
+        self.around.setCheckable(True)
+        self.around.setChecked(True)
         self.map = LayoutView()
         self.map.picked.connect(self.pick_cap)
         self.map.toggle.connect(self.toggle_cap)
+        self.map.faced.connect(self.face_followed)
         self.map.setMinimumHeight(82)
-        self.map.setAccessibleName("선택 채널의 DUT PAD와 Decap 위치")
+        self.map.setAccessibleName("보드의 부품·패드와 선택 채널의 DUT PAD, Decap 위치")
         self.map.setToolTip("휠 확대 · 끌어서 이동 · 클릭으로 부품 선택 · 더블클릭으로 제거 전환")
-        v.addLayout(row(self.map_site, self.copper, self.layer, button("전체 맞춤", self.map.fit)))
+        v.addLayout(
+            row(
+                self.map_site,
+                self.face,
+                self.around,
+                self.copper,
+                self.layer,
+                button("전체 맞춤", self.map.fit),
+            )
+        )
         v.addWidget(self.map, 1)
         legend = label(
-            "■ DUT PAD    ● 장착    × 제거 예정(빨강)    × 기존 비활성(회색)    ·    휠 확대 / 드래그 이동",
+            "■ DUT PAD    ● 장착    × 제거 예정(빨강)    × 기존 비활성(회색)    "
+            "□ 주변 부품·패드(회색)    ·    휠 확대 / 드래그 이동",
             "note",
         )
         legend.setWordWrap(True)
@@ -563,6 +586,16 @@ class Window(QMainWindow):
         for t in self.targets:
             self.freq.addItem(f"{t.mhz:g} MHz  ≤ {t.percent:g}%")
         self.freq.blockSignals(False)
+        hz = project.network.hz[project.network.hz > 0]
+        self.wide.setToolTip(
+            (
+                f"Touchstone에 기록된 {hz.min() / 1e6:.6g} – {hz.max() / 1e6:.6g} MHz 전체"
+                f"({len(hz):,}점)를 표시합니다.\n"
+                if len(hz)
+                else ""
+            )
+            + "끄면 표에서 선택한 목표 주파수 주변만 확대합니다. 0 Hz는 로그 축에 표시하지 않습니다."
+        )
         self.groups.blockSignals(True)
         self.groups.setRowCount(0)
         self.groups.setRowCount(len(project.channels))
@@ -623,8 +656,8 @@ class Window(QMainWindow):
         if self.current:
             self.refresh_sites()
 
-    def zoom_sweep(self, enabled):
-        self.sweep.focus = enabled
+    def widen_sweep(self, enabled):
+        self.sweep.focus = not enabled
         self.sweep.update()
 
     def filter_channels(self, text):
@@ -729,6 +762,37 @@ class Window(QMainWindow):
         self.copper.setToolTip("먼저 도면에서 SITE를 한 개 선택하세요.")
         self.map.layer = ""
         self.map.set_data(self.project.board, self.current, self.map_site.currentData())
+        board = self.project.board
+        self.around.setEnabled(bool(board.parts))
+        self.around.setToolTip(
+            "\n".join(
+                [
+                    "SPD에 연결이 기록된 모든 부품의 몸체와 패드를 함께 표시합니다.",
+                    "끄면 선택한 채널의 DUT PAD와 Decap만 남습니다.",
+                    *board.layout_notes,
+                ]
+            )
+        )
+        self.face.setEnabled(self.map.has_faces)
+        self.face.setToolTip(
+            "Top·Bottom 면만 따로 봅니다. 면을 알 수 없는 부품은 전체 면에서만 표시합니다."
+            if self.map.has_faces
+            else "이 SPD에서는 부품이 놓인 면을 확인할 수 없습니다."
+        )
+        if not self.map.has_faces:
+            self.face.setCurrentIndex(0)
+
+    def face_changed(self, index):
+        self.map.set_face(*self.face.itemData(index))
+
+    def face_followed(self, side):
+        # The view turned the board over for a decap on the hidden face; show that in the selector.
+        self.face.blockSignals(True)
+        self.face.setCurrentIndex(self.face.findText(side))
+        self.face.blockSignals(False)
+
+    def show_around(self, enabled):
+        self.map.set_context(enabled)
 
     def layer_changed(self, text):
         self.map.layer = text if self.layer.currentIndex() > 0 else ""
@@ -986,9 +1050,15 @@ def main():
         window.open_site(0)
         window.show_copper(read_artwork(project.board.path, {"VCORE/0"}))
         window.grab()
+        window.wide.click()
+        window.face.setCurrentIndex(3)
+        window.grab()
         if (
             len(project.removed) != 10
             or not window.art.shapes
+            or window.sweep.focus
+            or sum(len(part.pads) for part in project.board.parts) != 378
+            or (window.map.side, window.map.mirror) != ("Bottom", True)
             or window.windowIcon().pixmap(32).isNull()
             or tutorial().count("data:image/png;base64,") != 5
             or "VCORE" not in report(project)
