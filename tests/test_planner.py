@@ -1,11 +1,13 @@
+import hashlib
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from pi_adjust import __version__
 from pi_adjust.matching import choose, match_ports, selection_issue
-from pi_adjust.planner import Channel, Rail, Target, deviation, recommend, sample
+from pi_adjust.planner import Channel, Rail, Target, covers, deviation, recommend, sample, snap
 from pi_adjust.project import Project, report
 from pi_adjust.spd import export_spd, parse_spd
 from pi_adjust.spice import format_cap, number, parse_model
@@ -130,6 +132,30 @@ def test_three_targets_interpolation_and_bounds(project):
     assert project.targets == targets
 
 
+def test_targets_on_samples_despite_unit_rounding(project):
+    hz = np.array([0.0082, 0.0157, 0.1]) * 1e9  # as converted from a GHz file
+    assert hz[0] > 8.2 * 1e6 and hz[1] < 15.7 * 1e6
+    np.testing.assert_array_equal(snap(hz, [8.2 * 1e6, 15.7 * 1e6, 5e7]), [hz[0], hz[1], 5e7])
+    np.testing.assert_array_equal(snap([0.0, 1e6], [0.0, 1e-3]), [0.0, 1e-3])
+    assert covers(hz, [8.2 * 1e6, 100 * 1e6])
+    assert not covers(hz, [8.1 * 1e6]) and not covers(hz, [100.001 * 1e6])
+    mini = replace(project.network, hz=hz, z=np.array([[1 + 1j], [3], [1 - 1j]]))
+    assert sample(mini, [8.2 * 1e6])[0, 0] == 1 + 1j
+    assert sample(mini, [15.7 * 1e6])[0, 0] == 3
+    with pytest.raises(ValueError, match="범위"):
+        sample(mini, [8.1 * 1e6])
+    # One ulp away from the 100 MHz sample is still that sample, not an interpolation.
+    shifted = project.network.hz.copy()
+    k = int(np.searchsorted(shifted, 1e8))
+    assert shifted[k] == 1e8
+    shifted[k] = np.nextafter(1e8, 2e8)
+    other = Project(project.board, replace(project.network, hz=shifted))
+    other.calculate(other.ports, (Target(100, 5),), False)
+    assert not any("보간" in w for w in other.issues())
+    assert other.channels[0].initial[0] == pytest.approx(17.67328, abs=0.00001)
+    assert other.removed == project.removed
+
+
 def test_demo_default_and_export(project, tmp_path):
     ch, ok = project.channels
     assert ch.initial[0] == pytest.approx(17.67328, abs=0.00001)
@@ -205,5 +231,7 @@ def test_compare_reordered_and_escape_report(project):
     assert "a&amp;b.s12p" in out and "a&b.s12p" not in out
     assert "1 → 12" in out and "재해석 판정" in out and "오차 %p" in out
     assert all(ref in out for ref in project.removed)
+    assert f"SPD PI Adjust v{__version__}" in out
+    assert hashlib.sha256((DEMO / "demo.spd").read_bytes()).hexdigest() in out
     with pytest.raises(ValueError):
         project.compare(ts, ports[:3])

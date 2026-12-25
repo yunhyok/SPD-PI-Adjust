@@ -28,11 +28,18 @@ from PySide6.QtWidgets import (
 
 from .compute import AUTO_WORKERS, MAX_WORKERS
 from .matching import choose, net_names, selection_issue
-from .planner import Target
+from .planner import Target, covers
+from .touchstone import _port
 
 ROOT = Path(__file__).resolve().parent.parent
 TS_FILTER = "Touchstone S (*.s*p *.S*P *.ts *.TS);;모든 파일 (*)"
 CHECKED = Qt.CheckState.Checked
+
+
+def with_extension(filename, suffix):
+    """Append a missing extension. A dotted name such as board_v1.1 keeps every part."""
+    path = Path(filename)
+    return path if path.suffix.lower() == suffix else path.with_name(path.name + suffix)
 
 
 def tutorial():
@@ -308,9 +315,7 @@ class Conditions(QDialog):
         if len({t.mhz for t in self.targets}) != len(self.targets):
             QMessageBox.warning(self, "목표 확인", "중복된 주파수가 있습니다.")
             return
-        if self.hz is not None and any(
-            not self.hz[0] <= t.mhz * 1e6 <= self.hz[-1] for t in self.targets
-        ):
+        if self.hz is not None and not covers(self.hz, [t.mhz * 1e6 for t in self.targets]):
             QMessageBox.warning(self, "목표 확인", "Touchstone 입력 범위 안의 주파수를 지정하세요.")
             return
         super().accept()
@@ -354,7 +359,8 @@ class PortDialog(QDialog):
         layout.addWidget(label("NET마다 비교할 포트를 하나씩 선택하세요.", "title"))
         info = label(
             "같은 NET의 DUT와 LGA를 모아 표시합니다. 한쪽을 체크하면 반대쪽이 해제됩니다. "
-            "NET·채널·SITE는 더블클릭으로 수정하세요. 자동 선택은 수동 변경을 초기화합니다.",
+            "NET·채널·SITE는 더블클릭으로 수정하세요. NET 끝의 SITE 번호를 읽으면 채널과 SITE를 함께 채웁니다. "
+            "자동 선택은 수동 변경을 초기화합니다.",
             "note",
         )
         info.setWordWrap(True)
@@ -427,7 +433,15 @@ class PortDialog(QDialog):
                     t.item(i, 0).setCheckState(Qt.CheckState.Unchecked)
             t.blockSignals(False)
         if item.column() in (3, 4, 5):
+            t.blockSignals(True)
+            if item.column() == 3:
+                # A recognised SITE suffix fills both cells. They remain editable.
+                parsed = _port(0, "Port::" + item.text().strip())
+                if parsed.site:
+                    t.item(item.row(), 4).setText(parsed.channel)
+                    t.item(item.row(), 5).setText(parsed.site)
             t.item(item.row(), 6).setText("수동 수정")
+            t.blockSignals(False)
         self.recount()
 
     def recount(self):
@@ -497,7 +511,7 @@ class HtmlDialog(QDialog):
         if not path:
             return
         try:
-            with Path(path).with_suffix(".html").open("x", encoding="utf8") as f:
+            with with_extension(path, ".html").open("x", encoding="utf8") as f:
                 f.write(html)
         except FileExistsError:
             QMessageBox.warning(self, "저장 확인", "새 파일 이름을 선택하세요.")

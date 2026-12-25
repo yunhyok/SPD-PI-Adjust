@@ -1,15 +1,17 @@
 """One board, a reference sweep and the current editable removal proposal."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from html import escape
 from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 
+from . import __version__
 from .compute import Engine
 from .matching import choose, match_ports
-from .planner import Target, deviation, model_library, plan, sample
+from .planner import Target, deviation, model_library, plan, sample, snap
 from .spd import Board, parse_spd
 from .spice import format_cap
 from .touchstone import Network, read_network
@@ -95,11 +97,15 @@ class Project:
                     problems.append(f"{r.port.net} · {r.reason}")
             if c.increased_peak:
                 problems.append(f"{c.name} · 수동 변경으로 예상 최댓값 증가")
-        for t in self.targets:
-            if not np.any(self.network.hz == t.mhz * 1e6):
-                problems.append(f"{t.mhz:g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
-            if self.actual and not np.any(self.actual[0].hz == t.mhz * 1e6):
-                problems.append(f"재해석 {t.mhz:g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
+        hz = [t.mhz * 1e6 for t in self.targets]
+        sweeps = [("", self.network.hz)]
+        if self.actual:
+            sweeps.append(("재해석 ", self.actual[0].hz))
+        exact = [np.isin(snap(samples, hz), samples) for _, samples in sweeps]
+        for j, t in enumerate(self.targets):
+            for (prefix, _), hit in zip(sweeps, exact):
+                if not hit[j]:
+                    problems.append(f"{prefix}{t.mhz:g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
         return problems
 
 
@@ -120,6 +126,8 @@ def report(project: Project):
     b{color:#ff9898} @media print{body,h2{color:black;background:white}b{color:#a00}}</style></head><body>
     <h1>SPD PI Adjust · Decap 제거 검토</h1>""",
         f"<p>SPD　{escape(board.path.name)}<br>원본 해석　{escape(network.path.name)}<br>",
+        # Lets a reviewer confirm which input the proposal was computed from.
+        f"원본 SPD SHA-256　{board._digest.hex()}<br>",
         f"추가 제거　{len(project.removed)}개　·　큰 용량 탐색　{'허용' if project.larger else '안 함'}</p>",
         "<p><b>예상치는 제거 후보 비교용입니다. 같은 조건으로 PowerSI를 다시 실행해 확인하세요.</b></p>",
         (
@@ -216,5 +224,6 @@ def report(project: Project):
         res.append(
             "<h2>04 / 확인 사항</h2><ul>" + "".join(f"<li>{escape(t)}</li>" for t in issues) + "</ul>"
         )
+    res.append(f"<p>SPD PI Adjust v{__version__}　·　작성 {datetime.now():%Y-%m-%d %H:%M}</p>")
     res.append("</body></html>")
     return "".join(res)
