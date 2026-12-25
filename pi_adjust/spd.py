@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .placement import Part, continued, logical, node_pad, read_parts
+
 
 @dataclass(frozen=True, slots=True)
 class Cap:
@@ -56,6 +58,9 @@ class Board:
     _digest: bytes = field(repr=False)
     _edits: dict[str, _Edit] = field(repr=False)
     terminals: tuple[Terminal, ...] = ()
+    # Display only: every connected part with its pads and body, and what could not be drawn.
+    parts: tuple[Part, ...] = field(default=(), repr=False)
+    layout_notes: tuple[str, ...] = ()
 
 
 _NUMBER = rb"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
@@ -218,6 +223,9 @@ def parse_spd(path: Path) -> Board:
     negative_nodes: set[bytes] = set()
     expected_nets: dict[bytes, set[str]] = defaultdict(set)
     port_records: list[tuple[bytes, set[bytes]]] = []
+    connects: list[tuple[str, str, str, tuple[bytes, ...]]] = []
+    pin_nodes: set[bytes] = set()
+    located: dict[bytes, tuple[str, float, float, str, str, float]] = {}
     with path.open("rb") as source:
         signature = _signature(os.fstat(source.fileno()))
         if not signature[2]:
@@ -246,13 +254,17 @@ def parse_spd(path: Path) -> Board:
                     part.upper() == "DUT" or re.fullmatch(r"SITE\d+", ref, re.IGNORECASE)
                 ) and "LGA" not in part.upper()
                 is_cap = _CAP.match(ref) or _CAP.match(part)
+                is_lga = not is_dut and ("LGA" in ref.upper() or "LGA" in part.upper())
+                kind = "cap" if is_cap else "dut" if is_dut else "lga" if is_lga else "part"
+                connects.append((ref, part, kind, tuple(key for _, key in pins)))
+                pin_nodes.update(key for _, key in pins)
                 if is_dut or is_cap:
                     for pin in _PIN.finditer(body):
                         if b"::" in pin[2]:
                             expected_nets[_node_key(pin[2])].add(_text(pin[2].split(b"::", 1)[1]))
                 if is_dut:
                     dut_nodes.update(key for _, key in pins)
-                elif "LGA" in ref.upper() or "LGA" in part.upper():
+                elif is_lga:
                     lga_nodes.update(key for _, key in pins)
                 if not is_cap:
                     continue
@@ -299,19 +311,34 @@ def parse_spd(path: Path) -> Board:
             stop = data.find(b"\n* ", start + 1) if start >= 0 else -1
             for match in _NODE.finditer(data, max(start, 0), stop if stop >= 0 else len(data)):
                 key = match[1]
+                drawn = key in pin_nodes and key not in located
+                if key not in wanted and not drawn:
+                    continue
+                end = data.find(b"\n", match.end())
+                if end < 0:
+                    end = len(data)
+                line = data[match.start() : end]
+                xyz = _coordinates(line)
+                if drawn and xyz is not None:
+                    if continued(data, end):
+                        line = logical(data, match.start()) or line
+                    located[key] = (_text(match[2] or b""), *xyz, *node_pad(line))
                 if key not in wanted:
                     continue
                 if key in seen_nodes:
                     raise ValueError("SPD 노드가 중복되어 있습니다.")
                 seen_nodes.add(key)
-                end = data.find(b"\n", match.end())
-                xyz = _coordinates(data[match.start() : end if end >= 0 else len(data)])
                 if xyz is not None and match[2]:
                     net = _text(match[2])
                     if expected_nets[key] and expected_nets[key] != {net}:
                         notices["연결과 물리 노드의 NET이 일치하지 않음"] += 1
                         continue
                     nodes[key] = (net, *xyz)
+            try:
+                parts, layout_notes = read_parts(data, connects, located)
+            except Exception as error:  # noqa: BLE001 - the drawing aid must never block the analysis
+                parts = ()
+                layout_notes = (f"주변 부품 정보를 읽지 못해 표시하지 않습니다 ({type(error).__name__}).",)
             if (
                 hashlib.sha256(data).digest() != digest
                 or _signature(os.fstat(source.fileno())) != signature
@@ -384,6 +411,8 @@ def parse_spd(path: Path) -> Board:
         digest,
         edits,
         tuple(terminals),
+        parts,
+        layout_notes,
     )
 
 

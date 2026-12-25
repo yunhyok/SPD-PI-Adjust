@@ -13,7 +13,7 @@ th{background:#e4edf5;font-weight:bold}img{max-width:100%;height:auto}
 .shot{line-height:100%;margin-bottom:2px}.cap{color:#bac7d6;font-size:10pt;margin-top:2px}.tag{color:#93c6ff;font-weight:bold}
 @media print{body,h2,a,.cap,.tag,code{background:white;color:#14191e}strong{color:#b00020}img,table{break-inside:avoid}}
 </style></head><body>
-<p class="tag">SPD PI ADJUST　 /　 WINDOWS　 /　 v0.2.0</p>
+<p class="tag">SPD PI ADJUST　 /　 WINDOWS　 /　 v0.3.0</p>
 <h1>전원 채널별 편차 조정 안내서</h1>
 <p>최초 해석에서 임피던스가 낮은 SITE를 찾고, 가까운 Decap부터 제거한 경우의 변화를 예측합니다.
 결과물은 선택한 부품을 비활성화한 새 SPD입니다. <strong>최종 판정은 같은 조건으로 다시 해석한 PowerSI 결과를 사용할 것.</strong></p>
@@ -24,7 +24,7 @@ th{background:#e4edf5;font-weight:bold}img{max-width:100%;height:auto}
 <ol>
 <li>측정 포트 창에서 <b>DUT 자동 선택</b> 클릭. 선택 수량 <b>8 / 12개</b> 확인 후 <b>선택 적용</b>.</li>
 <li>왼쪽 <b>VCORE</b> 선택. 상단 <b>100 MHz ≤ 5%</b>, 원본 편차 17.67%, 예상 편차 3.31% 확인.</li>
-<li>하단 <b>SITE 비교</b>에서 SITE 0 행 더블클릭. <b>구리층 읽기</b> 클릭 후 도면에서 빨간 × 확인.</li>
+<li>하단 <b>SITE 비교</b>에서 SITE 0 행 더블클릭. <b>구리층 읽기</b> 클릭 후 도면에서 빨간 × 확인. 회색으로 그린 SITE0·SITE1·LGA1은 주변 부품입니다.</li>
 <li><b>Decap 선택</b>에서 C1/0의 제거 체크를 해제하고 총수량 9개 확인. <b>추천 복원</b> 클릭 후 10개 확인.</li>
 <li><b>VIO</b> 선택. 원본 1.28%로 이미 목표 이내이므로 추가 제거 0개.</li>
 <li><b>검토 보고서 → HTML 저장</b>으로 결과 확인. <b>새 SPD 저장</b>에서 쓰기 가능한 폴더와 새 이름 지정.</li>
@@ -74,7 +74,8 @@ th{background:#e4edf5;font-weight:bold}img{max-width:100%;height:auto}
 <p>동일 채널·동일 주파수의 SITE별 임피던스 크기로 계산합니다. 예제 VCORE의 원본은 56.263, 62.920, 75.141, 61.099 mΩ입니다. 평균 63.856 mΩ, 최댓값 75.141 mΩ로 편차는 약 17.67%입니다. 판정에는 반올림 전 값을 사용합니다.</p>
 <ul>
 <li>왼쪽 채널별 원본·예상 편차와 추가 제거 수량 확인. 오른쪽 <b>SITE 비교</b>에서 해당 채널의 원본, 예상, 변화, 잔여 수량 확인. 주황색 수치는 해당 열의 최댓값입니다.</li>
-<li><b>PI 곡선</b>은 로그 눈금. 실선은 원본, 마름모는 목표점 예상, 파선은 불러온 재해석 결과입니다. 0 Hz는 로그 축에 표시하지 않습니다. <b>목표 확대</b> 해제 시 전체 양의 주파수 표시.</li>
+<li><b>PI 곡선</b>은 로그 눈금. 실선은 원본, 마름모는 목표점 예상, 파선은 불러온 재해석 결과입니다. 0 Hz는 로그 축에 표시하지 않습니다.</li>
+<li>기본 화면은 표에서 선택한 목표 주파수 주변만 확대합니다. 곡선 오른쪽 위의 <b>전체 주파수</b> 버튼을 누르면 Touchstone에 기록된 양의 주파수 전체와 모든 목표를 표시합니다. 다시 누르면 목표 주변으로 돌아갑니다. 기록된 범위와 점 수는 버튼의 풍선 도움말에 나옵니다.</li>
 <li>곡선 위에 마우스를 올리면 가까운 원본 샘플의 주파수와 수치 표시. 특정 SITE 행을 선택하면 같은 색의 곡선이 강조됩니다.</li>
 </ul>
 <p><strong>편차가 낮아져도 절대 임피던스가 커질 수 있습니다.</strong> 허용 임피던스와 공진 피크는 별도로 확인할 것.</p>
@@ -82,15 +83,19 @@ th{background:#e4edf5;font-weight:bold}img{max-width:100%;height:auto}
 <h2><a name="map"></a>06 / 도면 검토 - 거리와 RefDes 확인</h2>
 <p><b>SITE 비교</b>의 행을 더블클릭하면 해당 SITE의 도면과 Decap 목록이 열립니다. 도면 상단에서 SITE 하나를 선택하고 <b>구리층 읽기</b> 실행. 레이어 목록에서 관심 층을 선택합니다.</p>
 <p class="shot"><img src="map.png" width="820" alt="선택한 C1/0과 DUT PAD를 잇는 점선, 전원층과 제거 체크 목록"></p>
-<p class="cap">그림 4. 사각형은 DUT PAD, 녹색은 장착, 빨간 ×는 제거 예정, 회색 ×는 기존 비활성. 노란 점선은 선택한 전원 핀과 가장 가까운 DUT PAD 사이입니다.</p>
+<p class="cap">그림 4. 사각형은 DUT PAD, 녹색은 장착, 빨간 ×는 제거 예정, 회색 ×는 기존 비활성. 회색 윤곽과 패드는 DUT·LGA 등 주변 부품과 다른 채널의 커패시터입니다. 노란 점선은 선택한 전원 핀과 가장 가까운 DUT PAD 사이입니다.</p>
 <ul>
-<li>휠로 확대, 드래그로 이동, <b>전체 맞춤</b>으로 위치 복원. 부품을 클릭하면 목록과 모델 선택. 더블클릭하면 제거·유지 전환.</li>
+<li><b>주변 부품</b>이 켜져 있으면 SPD의 <code>.Connect</code>에 기록된 모든 부품을 회색으로 함께 그립니다. 몸체는 <code>.Component</code>의 위치·회전과 <code>.Part</code>의 Outline, 패드는 <code>.PadStackDef</code>의 Regular 형상입니다. 몸체 기록이 없는 부품은 핀 범위를 파선으로, 패드 형상이 없는 핀은 점으로 표시합니다. 끄면 선택한 채널의 DUT PAD와 Decap만 남습니다.</li>
+<li><b>전체 SITE</b>는 보드 전체를, SITE 하나는 그 SITE 주변을 화면에 맞춥니다. 휠로 확대, 드래그로 이동. <b>전체 맞춤</b> 또는 빈 곳 더블클릭으로 보드 전체 복원.</li>
+<li><b>전체 면</b>은 위에서 투시한 모습입니다. Bottom 면의 부품은 어둡게, 몸체는 파선으로 그립니다. <b>Top</b>·<b>Bottom</b>은 한 면만, <b>Bottom (반전)</b>은 아래에서 본 좌우 반전 모습입니다. 면은 <code>.Component</code>의 AttachLayer와 TOP·BOTTOM 층 이름으로 정합니다. 면을 알 수 없는 주변 부품은 전체 면에서만, 선택 채널의 Decap은 모든 면에서 표시합니다. 목록에서 반대 면의 Decap으로 이동하면 그 면으로 바뀝니다.</li>
+<li>Decap을 클릭하면 목록과 모델 선택. 더블클릭하면 제거·유지 전환. 주변 부품에 마우스를 올리면 RefDes, 모델, 면, 핀 수를 표시합니다.</li>
 <li><b>Decap 선택</b>에서 RefDes 또는 모델명 검색. 제거 체크를 바꾸면 편차·좌표 표시와 잔여 수량이 즉시 갱신됩니다. 체크박스 이외의 셀을 더블클릭하면 해당 부품 위치로 이동합니다.</li>
 <li><b>제거만</b>으로 이번 선택만 검토. <b>모두 유지</b>와 <b>추천 복원</b>은 <strong>현재 채널 전체 SITE</strong>에 적용됩니다. 기존 비활성 부품은 원상태로 유지합니다. NET마다 적어도 활성 1개를 남깁니다.</li>
 <li>거리 단위는 µm, 좌표는 mm. 같은 NET의 DUT PAD와 Decap 전원 핀 사이의 최단 XY 직선거리입니다. 실제 배선 길이나 부품 중심 거리가 아닙니다.</li>
 <li><b>SPICE 모델</b>에서 .PartialCkt 원문과 공칭 용량 확인. 모델은 읽기 전용입니다.</li>
 </ul>
-<p>도면은 선택한 NET의 양·음 폴리곤, 원, 해석 가능한 직선 배선을 표시하는 참고용입니다. 층 선택은 구리 형상에만 적용됩니다. 패드스택 형상·비아·Box·곡선 등은 생략될 수 있습니다. 도형 4만 개 또는 좌표 100만 개 등 한도 도달 시 하단 경고 확인.</p>
+<p>구리층은 선택한 NET의 양·음 폴리곤, 원, 해석 가능한 직선 배선을 표시하는 참고용입니다. 층 선택은 구리 형상에만 적용됩니다. 비아·Box·곡선 등은 생략될 수 있습니다. 도형 4만 개 또는 좌표 100만 개 등 한도 도달 시 하단 경고 확인.</p>
+<p><strong>보드 외곽선은 그리지 않습니다.</strong> 구리 폴리곤이나 부품 범위를 보드 경계로 간주하지 않으며, 전체 형상은 부품과 패드의 위치로 확인합니다. 연결 기록이 없는 부품, 부품에 속하지 않은 비아, 실크는 표시하지 않습니다. 주변 부품은 표시 전용이며 편차 계산, 제거 후보, 저장되는 SPD에 영향을 주지 않습니다. 패드는 40만 개까지 표시합니다.</p>
 
 <h2><a name="save"></a>07 / 결과 저장 - 원본과 구분</h2>
 <ol>
@@ -151,7 +156,8 @@ th{background:#e4edf5;font-weight:bold}img{max-width:100%;height:auto}
 <tr><td>SPICE 모델 확인 필요</td><td>2단자 ExtNode, 공칭 용량, 내부의 선형 RLC 소자 확인</td></tr>
 <tr><td>목표 미달</td><td>원본 최대값과 잔여 수량 검토. 큰 용량 탐색 후 필요시 설계 검토</td></tr>
 <tr><td>저장 불가</td><td>추가 제거 0개, 원본 변경 여부, 출력 폴더 권한·새 파일명 확인</td></tr>
-<tr><td>곡선이 보이지 않음</td><td>목표 확대 해제. 양의 주파수와 0보다 큰 임피던스 확인</td></tr>
+<tr><td>곡선이 보이지 않음</td><td><b>전체 주파수</b>를 눌러 기록된 전체 구간 확인. 양의 주파수와 0보다 큰 임피던스 확인</td></tr>
+<tr><td>도면에 주변 부품이 없음</td><td><b>주변 부품</b> 버튼과 면 선택 확인. SPD에 <code>.Connect</code>와 노드 좌표가 있는 부품만 표시. 읽지 못한 기록 수는 버튼의 풍선 도움말에 표시</td></tr>
 </table>
 <p>이 안내서는 <b>F1</b>로 다시 열 수 있습니다. 하단 <b>HTML 저장</b>으로 그림을 포함한 오프라인 파일을 만들 수 있습니다.</p>
 <p class="cap">참고 자료　IBIS Open Forum, Touchstone File Format Specification v2.0, Network Data 및 Reference 항목. AMD UG583, Capacitor Placement Background 및 Capacitor Mounting Inductance. 위 계수와 탐색 기준은 본 프로그램의 가정입니다.</p>

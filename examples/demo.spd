@@ -17,187 +17,404 @@ Circle14::VCORE/3- 7.200mm -4.500mm 0.32mm
 Polygon15::VIO/3+ 2.700mm -10.000mm 3.900mm -10.000mm 5.200mm -11.200mm 10.900mm -11.200mm 11.700mm -10.400mm 11.700mm -8.600mm 10.900mm -7.800mm 5.200mm -7.800mm 3.900mm -9.000mm 2.700mm -9.000mm
 Circle16::VIO/3- 7.200mm -9.500mm 0.32mm
 .EndShape
+.PadStackDef CAP_PAD
+.PadDef Signal$TOP
+Regular Box 0.3mm 0.4mm
+.EndPadDef
+.EndPadStackDef
+.PadStackDef BUMP
+.PadDef Signal$TOP
+Regular Circle 0.11mm
+.EndPadDef
+.EndPadStackDef
+.PadStackDef LGA_PAD
+.PadDef Signal$BOTTOM
+Regular Circle 0.5mm
+.EndPadDef
+.EndPadStackDef
 * Node description lines
-Node1!!1::VCORE/0 X = -10.800mm Y = 9.500mm Layer = Signal$TOP
-Node2!!3::GND X = -10.800mm Y = 9.100mm Layer = Signal$TOP
-Node3!!1::VCORE/0 X = -9.150mm Y = 8.650mm Layer = Signal$TOP
-Node4!!2::GND X = -8.500mm Y = 8.650mm Layer = Signal$TOP
-Node5!!1::VCORE/0 X = -9.150mm Y = 10.350mm Layer = Signal$TOP
-Node6!!2::GND X = -8.500mm Y = 10.350mm Layer = Signal$TOP
-Node7!!1::VCORE/0 X = -7.650mm Y = 8.650mm Layer = Signal$TOP
-Node8!!2::GND X = -7.000mm Y = 8.650mm Layer = Signal$TOP
-Node9!!1::VCORE/0 X = -7.650mm Y = 10.350mm Layer = Signal$TOP
-Node10!!2::GND X = -7.000mm Y = 10.350mm Layer = Signal$TOP
-Node11!!1::VCORE/0 X = -6.150mm Y = 8.650mm Layer = Signal$TOP
-Node12!!2::GND X = -5.500mm Y = 8.650mm Layer = Signal$TOP
-Node13!!1::VCORE/0 X = -6.150mm Y = 10.350mm Layer = Signal$TOP
-Node14!!2::GND X = -5.500mm Y = 10.350mm Layer = Signal$TOP
-Node15!!1::VCORE/0 X = -4.650mm Y = 8.650mm Layer = Signal$TOP
-Node16!!2::GND X = -4.000mm Y = 8.650mm Layer = Signal$TOP
-Node17!!1::VCORE/0 X = -4.650mm Y = 10.350mm Layer = Signal$TOP
-Node18!!2::GND X = -4.000mm Y = 10.350mm Layer = Signal$TOP
-Node19!!1::VCORE/0 X = -3.150mm Y = 8.650mm Layer = Signal$TOP
-Node20!!2::GND X = -2.500mm Y = 8.650mm Layer = Signal$TOP
-Node21!!1::VCORE/0 X = -3.150mm Y = 10.350mm Layer = Signal$TOP
-Node22!!2::GND X = -2.500mm Y = 10.350mm Layer = Signal$TOP
+Node1!!1::VCORE/0 X = -10.800mm Y = 9.500mm Layer = Signal$TOP PadStack = BUMP
+Node2!!3::GND X = -10.800mm Y = 9.100mm Layer = Signal$TOP PadStack = BUMP
+Node3!!1::VCORE/0 X = -9.150mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node4!!2::GND X = -8.500mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node5!!1::VCORE/0 X = -9.150mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node6!!2::GND X = -8.500mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node7!!1::VCORE/0 X = -7.650mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node8!!2::GND X = -7.000mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node9!!1::VCORE/0 X = -7.650mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node10!!2::GND X = -7.000mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node11!!1::VCORE/0 X = -6.150mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node12!!2::GND X = -5.500mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node13!!1::VCORE/0 X = -6.150mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node14!!2::GND X = -5.500mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node15!!1::VCORE/0 X = -4.650mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node16!!2::GND X = -4.000mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node17!!1::VCORE/0 X = -4.650mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node18!!2::GND X = -4.000mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node19!!1::VCORE/0 X = -3.150mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node20!!2::GND X = -2.500mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node21!!1::VCORE/0 X = -3.150mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node22!!2::GND X = -2.500mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
 Node23!!1::VCORE/0 X = -2.800mm Y = 9.500mm Layer = Signal$TOP
-Node24!!2::VIO/0 X = -10.800mm Y = 4.500mm Layer = Signal$TOP
-Node25!!4::GND X = -10.800mm Y = 4.100mm Layer = Signal$TOP
-Node26!!1::VIO/0 X = -9.150mm Y = 3.650mm Layer = Signal$TOP
-Node27!!2::GND X = -8.500mm Y = 3.650mm Layer = Signal$TOP
-Node28!!1::VIO/0 X = -9.150mm Y = 5.350mm Layer = Signal$TOP
-Node29!!2::GND X = -8.500mm Y = 5.350mm Layer = Signal$TOP
-Node30!!1::VIO/0 X = -7.650mm Y = 3.650mm Layer = Signal$TOP
-Node31!!2::GND X = -7.000mm Y = 3.650mm Layer = Signal$TOP
-Node32!!1::VIO/0 X = -7.650mm Y = 5.350mm Layer = Signal$TOP
-Node33!!2::GND X = -7.000mm Y = 5.350mm Layer = Signal$TOP
-Node34!!1::VIO/0 X = -6.150mm Y = 3.650mm Layer = Signal$TOP
-Node35!!2::GND X = -5.500mm Y = 3.650mm Layer = Signal$TOP
-Node36!!1::VIO/0 X = -6.150mm Y = 5.350mm Layer = Signal$TOP
-Node37!!2::GND X = -5.500mm Y = 5.350mm Layer = Signal$TOP
-Node38!!1::VIO/0 X = -4.650mm Y = 3.650mm Layer = Signal$TOP
-Node39!!2::GND X = -4.000mm Y = 3.650mm Layer = Signal$TOP
-Node40!!1::VIO/0 X = -4.650mm Y = 5.350mm Layer = Signal$TOP
-Node41!!2::GND X = -4.000mm Y = 5.350mm Layer = Signal$TOP
-Node42!!1::VIO/0 X = -3.150mm Y = 3.650mm Layer = Signal$TOP
-Node43!!2::GND X = -2.500mm Y = 3.650mm Layer = Signal$TOP
-Node44!!1::VIO/0 X = -3.150mm Y = 5.350mm Layer = Signal$TOP
-Node45!!2::GND X = -2.500mm Y = 5.350mm Layer = Signal$TOP
-Node46!!1::VCORE/1 X = 3.200mm Y = 9.500mm Layer = Signal$TOP
-Node47!!3::GND X = 3.200mm Y = 9.100mm Layer = Signal$TOP
-Node48!!1::VCORE/1 X = 4.850mm Y = 8.650mm Layer = Signal$TOP
-Node49!!2::GND X = 5.500mm Y = 8.650mm Layer = Signal$TOP
-Node50!!1::VCORE/1 X = 4.850mm Y = 10.350mm Layer = Signal$TOP
-Node51!!2::GND X = 5.500mm Y = 10.350mm Layer = Signal$TOP
-Node52!!1::VCORE/1 X = 6.350mm Y = 8.650mm Layer = Signal$TOP
-Node53!!2::GND X = 7.000mm Y = 8.650mm Layer = Signal$TOP
-Node54!!1::VCORE/1 X = 6.350mm Y = 10.350mm Layer = Signal$TOP
-Node55!!2::GND X = 7.000mm Y = 10.350mm Layer = Signal$TOP
-Node56!!1::VCORE/1 X = 7.850mm Y = 8.650mm Layer = Signal$TOP
-Node57!!2::GND X = 8.500mm Y = 8.650mm Layer = Signal$TOP
-Node58!!1::VCORE/1 X = 7.850mm Y = 10.350mm Layer = Signal$TOP
-Node59!!2::GND X = 8.500mm Y = 10.350mm Layer = Signal$TOP
-Node60!!1::VCORE/1 X = 9.350mm Y = 8.650mm Layer = Signal$TOP
-Node61!!2::GND X = 10.000mm Y = 8.650mm Layer = Signal$TOP
-Node62!!1::VCORE/1 X = 9.350mm Y = 10.350mm Layer = Signal$TOP
-Node63!!2::GND X = 10.000mm Y = 10.350mm Layer = Signal$TOP
-Node64!!1::VCORE/1 X = 10.850mm Y = 8.650mm Layer = Signal$TOP
-Node65!!2::GND X = 11.500mm Y = 8.650mm Layer = Signal$TOP
-Node66!!1::VCORE/1 X = 10.850mm Y = 10.350mm Layer = Signal$TOP
-Node67!!2::GND X = 11.500mm Y = 10.350mm Layer = Signal$TOP
+Node24!!2::VIO/0 X = -10.800mm Y = 4.500mm Layer = Signal$TOP PadStack = BUMP
+Node25!!4::GND X = -10.800mm Y = 4.100mm Layer = Signal$TOP PadStack = BUMP
+Node26!!1::VIO/0 X = -9.150mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node27!!2::GND X = -8.500mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node28!!1::VIO/0 X = -9.150mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node29!!2::GND X = -8.500mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node30!!1::VIO/0 X = -7.650mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node31!!2::GND X = -7.000mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node32!!1::VIO/0 X = -7.650mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node33!!2::GND X = -7.000mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node34!!1::VIO/0 X = -6.150mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node35!!2::GND X = -5.500mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node36!!1::VIO/0 X = -6.150mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node37!!2::GND X = -5.500mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node38!!1::VIO/0 X = -4.650mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node39!!2::GND X = -4.000mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node40!!1::VIO/0 X = -4.650mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node41!!2::GND X = -4.000mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node42!!1::VIO/0 X = -3.150mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node43!!2::GND X = -2.500mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node44!!1::VIO/0 X = -3.150mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node45!!2::GND X = -2.500mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node46!!1::VCORE/1 X = 3.200mm Y = 9.500mm Layer = Signal$TOP PadStack = BUMP
+Node47!!3::GND X = 3.200mm Y = 9.100mm Layer = Signal$TOP PadStack = BUMP
+Node48!!1::VCORE/1 X = 4.850mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node49!!2::GND X = 5.500mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node50!!1::VCORE/1 X = 4.850mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node51!!2::GND X = 5.500mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node52!!1::VCORE/1 X = 6.350mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node53!!2::GND X = 7.000mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node54!!1::VCORE/1 X = 6.350mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node55!!2::GND X = 7.000mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node56!!1::VCORE/1 X = 7.850mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node57!!2::GND X = 8.500mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node58!!1::VCORE/1 X = 7.850mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node59!!2::GND X = 8.500mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node60!!1::VCORE/1 X = 9.350mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node61!!2::GND X = 10.000mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node62!!1::VCORE/1 X = 9.350mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node63!!2::GND X = 10.000mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node64!!1::VCORE/1 X = 10.850mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node65!!2::GND X = 11.500mm Y = 8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node66!!1::VCORE/1 X = 10.850mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node67!!2::GND X = 11.500mm Y = 10.350mm Layer = Signal$TOP PadStack = CAP_PAD
 Node68!!1::VCORE/1 X = 11.200mm Y = 9.500mm Layer = Signal$TOP
-Node69!!2::VIO/1 X = 3.200mm Y = 4.500mm Layer = Signal$TOP
-Node70!!4::GND X = 3.200mm Y = 4.100mm Layer = Signal$TOP
-Node71!!1::VIO/1 X = 4.850mm Y = 3.650mm Layer = Signal$TOP
-Node72!!2::GND X = 5.500mm Y = 3.650mm Layer = Signal$TOP
-Node73!!1::VIO/1 X = 4.850mm Y = 5.350mm Layer = Signal$TOP
-Node74!!2::GND X = 5.500mm Y = 5.350mm Layer = Signal$TOP
-Node75!!1::VIO/1 X = 6.350mm Y = 3.650mm Layer = Signal$TOP
-Node76!!2::GND X = 7.000mm Y = 3.650mm Layer = Signal$TOP
-Node77!!1::VIO/1 X = 6.350mm Y = 5.350mm Layer = Signal$TOP
-Node78!!2::GND X = 7.000mm Y = 5.350mm Layer = Signal$TOP
-Node79!!1::VIO/1 X = 7.850mm Y = 3.650mm Layer = Signal$TOP
-Node80!!2::GND X = 8.500mm Y = 3.650mm Layer = Signal$TOP
-Node81!!1::VIO/1 X = 7.850mm Y = 5.350mm Layer = Signal$TOP
-Node82!!2::GND X = 8.500mm Y = 5.350mm Layer = Signal$TOP
-Node83!!1::VIO/1 X = 9.350mm Y = 3.650mm Layer = Signal$TOP
-Node84!!2::GND X = 10.000mm Y = 3.650mm Layer = Signal$TOP
-Node85!!1::VIO/1 X = 9.350mm Y = 5.350mm Layer = Signal$TOP
-Node86!!2::GND X = 10.000mm Y = 5.350mm Layer = Signal$TOP
-Node87!!1::VIO/1 X = 10.850mm Y = 3.650mm Layer = Signal$TOP
-Node88!!2::GND X = 11.500mm Y = 3.650mm Layer = Signal$TOP
-Node89!!1::VIO/1 X = 10.850mm Y = 5.350mm Layer = Signal$TOP
-Node90!!2::GND X = 11.500mm Y = 5.350mm Layer = Signal$TOP
-Node91!!1::VCORE/2 X = -10.800mm Y = -4.500mm Layer = Signal$TOP
-Node92!!3::GND X = -10.800mm Y = -4.900mm Layer = Signal$TOP
-Node93!!1::VCORE/2 X = -9.150mm Y = -5.350mm Layer = Signal$TOP
-Node94!!2::GND X = -8.500mm Y = -5.350mm Layer = Signal$TOP
-Node95!!1::VCORE/2 X = -9.150mm Y = -3.650mm Layer = Signal$TOP
-Node96!!2::GND X = -8.500mm Y = -3.650mm Layer = Signal$TOP
-Node97!!1::VCORE/2 X = -7.650mm Y = -5.350mm Layer = Signal$TOP
-Node98!!2::GND X = -7.000mm Y = -5.350mm Layer = Signal$TOP
-Node99!!1::VCORE/2 X = -7.650mm Y = -3.650mm Layer = Signal$TOP
-Node100!!2::GND X = -7.000mm Y = -3.650mm Layer = Signal$TOP
-Node101!!1::VCORE/2 X = -6.150mm Y = -5.350mm Layer = Signal$TOP
-Node102!!2::GND X = -5.500mm Y = -5.350mm Layer = Signal$TOP
-Node103!!1::VCORE/2 X = -6.150mm Y = -3.650mm Layer = Signal$TOP
-Node104!!2::GND X = -5.500mm Y = -3.650mm Layer = Signal$TOP
-Node105!!1::VCORE/2 X = -4.650mm Y = -5.350mm Layer = Signal$TOP
-Node106!!2::GND X = -4.000mm Y = -5.350mm Layer = Signal$TOP
-Node107!!1::VCORE/2 X = -4.650mm Y = -3.650mm Layer = Signal$TOP
-Node108!!2::GND X = -4.000mm Y = -3.650mm Layer = Signal$TOP
-Node109!!1::VCORE/2 X = -3.150mm Y = -5.350mm Layer = Signal$TOP
-Node110!!2::GND X = -2.500mm Y = -5.350mm Layer = Signal$TOP
-Node111!!1::VCORE/2 X = -3.150mm Y = -3.650mm Layer = Signal$TOP
-Node112!!2::GND X = -2.500mm Y = -3.650mm Layer = Signal$TOP
+Node69!!2::VIO/1 X = 3.200mm Y = 4.500mm Layer = Signal$TOP PadStack = BUMP
+Node70!!4::GND X = 3.200mm Y = 4.100mm Layer = Signal$TOP PadStack = BUMP
+Node71!!1::VIO/1 X = 4.850mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node72!!2::GND X = 5.500mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node73!!1::VIO/1 X = 4.850mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node74!!2::GND X = 5.500mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node75!!1::VIO/1 X = 6.350mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node76!!2::GND X = 7.000mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node77!!1::VIO/1 X = 6.350mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node78!!2::GND X = 7.000mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node79!!1::VIO/1 X = 7.850mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node80!!2::GND X = 8.500mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node81!!1::VIO/1 X = 7.850mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node82!!2::GND X = 8.500mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node83!!1::VIO/1 X = 9.350mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node84!!2::GND X = 10.000mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node85!!1::VIO/1 X = 9.350mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node86!!2::GND X = 10.000mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node87!!1::VIO/1 X = 10.850mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node88!!2::GND X = 11.500mm Y = 3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node89!!1::VIO/1 X = 10.850mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node90!!2::GND X = 11.500mm Y = 5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node91!!1::VCORE/2 X = -10.800mm Y = -4.500mm Layer = Signal$TOP PadStack = BUMP
+Node92!!3::GND X = -10.800mm Y = -4.900mm Layer = Signal$TOP PadStack = BUMP
+Node93!!1::VCORE/2 X = -9.150mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node94!!2::GND X = -8.500mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node95!!1::VCORE/2 X = -9.150mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node96!!2::GND X = -8.500mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node97!!1::VCORE/2 X = -7.650mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node98!!2::GND X = -7.000mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node99!!1::VCORE/2 X = -7.650mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node100!!2::GND X = -7.000mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node101!!1::VCORE/2 X = -6.150mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node102!!2::GND X = -5.500mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node103!!1::VCORE/2 X = -6.150mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node104!!2::GND X = -5.500mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node105!!1::VCORE/2 X = -4.650mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node106!!2::GND X = -4.000mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node107!!1::VCORE/2 X = -4.650mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node108!!2::GND X = -4.000mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node109!!1::VCORE/2 X = -3.150mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node110!!2::GND X = -2.500mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node111!!1::VCORE/2 X = -3.150mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node112!!2::GND X = -2.500mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
 Node113!!1::VCORE/2 X = -2.800mm Y = -4.500mm Layer = Signal$TOP
-Node114!!2::VIO/2 X = -10.800mm Y = -9.500mm Layer = Signal$TOP
-Node115!!4::GND X = -10.800mm Y = -9.900mm Layer = Signal$TOP
-Node116!!1::VIO/2 X = -9.150mm Y = -10.350mm Layer = Signal$TOP
-Node117!!2::GND X = -8.500mm Y = -10.350mm Layer = Signal$TOP
-Node118!!1::VIO/2 X = -9.150mm Y = -8.650mm Layer = Signal$TOP
-Node119!!2::GND X = -8.500mm Y = -8.650mm Layer = Signal$TOP
-Node120!!1::VIO/2 X = -7.650mm Y = -10.350mm Layer = Signal$TOP
-Node121!!2::GND X = -7.000mm Y = -10.350mm Layer = Signal$TOP
-Node122!!1::VIO/2 X = -7.650mm Y = -8.650mm Layer = Signal$TOP
-Node123!!2::GND X = -7.000mm Y = -8.650mm Layer = Signal$TOP
-Node124!!1::VIO/2 X = -6.150mm Y = -10.350mm Layer = Signal$TOP
-Node125!!2::GND X = -5.500mm Y = -10.350mm Layer = Signal$TOP
-Node126!!1::VIO/2 X = -6.150mm Y = -8.650mm Layer = Signal$TOP
-Node127!!2::GND X = -5.500mm Y = -8.650mm Layer = Signal$TOP
-Node128!!1::VIO/2 X = -4.650mm Y = -10.350mm Layer = Signal$TOP
-Node129!!2::GND X = -4.000mm Y = -10.350mm Layer = Signal$TOP
-Node130!!1::VIO/2 X = -4.650mm Y = -8.650mm Layer = Signal$TOP
-Node131!!2::GND X = -4.000mm Y = -8.650mm Layer = Signal$TOP
-Node132!!1::VIO/2 X = -3.150mm Y = -10.350mm Layer = Signal$TOP
-Node133!!2::GND X = -2.500mm Y = -10.350mm Layer = Signal$TOP
-Node134!!1::VIO/2 X = -3.150mm Y = -8.650mm Layer = Signal$TOP
-Node135!!2::GND X = -2.500mm Y = -8.650mm Layer = Signal$TOP
-Node136!!1::VCORE/3 X = 3.200mm Y = -4.500mm Layer = Signal$TOP
-Node137!!3::GND X = 3.200mm Y = -4.900mm Layer = Signal$TOP
-Node138!!1::VCORE/3 X = 4.850mm Y = -5.350mm Layer = Signal$TOP
-Node139!!2::GND X = 5.500mm Y = -5.350mm Layer = Signal$TOP
-Node140!!1::VCORE/3 X = 4.850mm Y = -3.650mm Layer = Signal$TOP
-Node141!!2::GND X = 5.500mm Y = -3.650mm Layer = Signal$TOP
-Node142!!1::VCORE/3 X = 6.350mm Y = -5.350mm Layer = Signal$TOP
-Node143!!2::GND X = 7.000mm Y = -5.350mm Layer = Signal$TOP
-Node144!!1::VCORE/3 X = 6.350mm Y = -3.650mm Layer = Signal$TOP
-Node145!!2::GND X = 7.000mm Y = -3.650mm Layer = Signal$TOP
-Node146!!1::VCORE/3 X = 7.850mm Y = -5.350mm Layer = Signal$TOP
-Node147!!2::GND X = 8.500mm Y = -5.350mm Layer = Signal$TOP
-Node148!!1::VCORE/3 X = 7.850mm Y = -3.650mm Layer = Signal$TOP
-Node149!!2::GND X = 8.500mm Y = -3.650mm Layer = Signal$TOP
-Node150!!1::VCORE/3 X = 9.350mm Y = -5.350mm Layer = Signal$TOP
-Node151!!2::GND X = 10.000mm Y = -5.350mm Layer = Signal$TOP
-Node152!!1::VCORE/3 X = 9.350mm Y = -3.650mm Layer = Signal$TOP
-Node153!!2::GND X = 10.000mm Y = -3.650mm Layer = Signal$TOP
-Node154!!1::VCORE/3 X = 10.850mm Y = -5.350mm Layer = Signal$TOP
-Node155!!2::GND X = 11.500mm Y = -5.350mm Layer = Signal$TOP
-Node156!!1::VCORE/3 X = 10.850mm Y = -3.650mm Layer = Signal$TOP
-Node157!!2::GND X = 11.500mm Y = -3.650mm Layer = Signal$TOP
+Node114!!2::VIO/2 X = -10.800mm Y = -9.500mm Layer = Signal$TOP PadStack = BUMP
+Node115!!4::GND X = -10.800mm Y = -9.900mm Layer = Signal$TOP PadStack = BUMP
+Node116!!1::VIO/2 X = -9.150mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node117!!2::GND X = -8.500mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node118!!1::VIO/2 X = -9.150mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node119!!2::GND X = -8.500mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node120!!1::VIO/2 X = -7.650mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node121!!2::GND X = -7.000mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node122!!1::VIO/2 X = -7.650mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node123!!2::GND X = -7.000mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node124!!1::VIO/2 X = -6.150mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node125!!2::GND X = -5.500mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node126!!1::VIO/2 X = -6.150mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node127!!2::GND X = -5.500mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node128!!1::VIO/2 X = -4.650mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node129!!2::GND X = -4.000mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node130!!1::VIO/2 X = -4.650mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node131!!2::GND X = -4.000mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node132!!1::VIO/2 X = -3.150mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node133!!2::GND X = -2.500mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node134!!1::VIO/2 X = -3.150mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node135!!2::GND X = -2.500mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node136!!1::VCORE/3 X = 3.200mm Y = -4.500mm Layer = Signal$TOP PadStack = BUMP
+Node137!!3::GND X = 3.200mm Y = -4.900mm Layer = Signal$TOP PadStack = BUMP
+Node138!!1::VCORE/3 X = 4.850mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node139!!2::GND X = 5.500mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node140!!1::VCORE/3 X = 4.850mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node141!!2::GND X = 5.500mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node142!!1::VCORE/3 X = 6.350mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node143!!2::GND X = 7.000mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node144!!1::VCORE/3 X = 6.350mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node145!!2::GND X = 7.000mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node146!!1::VCORE/3 X = 7.850mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node147!!2::GND X = 8.500mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node148!!1::VCORE/3 X = 7.850mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node149!!2::GND X = 8.500mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node150!!1::VCORE/3 X = 9.350mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node151!!2::GND X = 10.000mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node152!!1::VCORE/3 X = 9.350mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node153!!2::GND X = 10.000mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node154!!1::VCORE/3 X = 10.850mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node155!!2::GND X = 11.500mm Y = -5.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node156!!1::VCORE/3 X = 10.850mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node157!!2::GND X = 11.500mm Y = -3.650mm Layer = Signal$TOP PadStack = CAP_PAD
 Node158!!1::VCORE/3 X = 11.200mm Y = -4.500mm Layer = Signal$TOP
-Node159!!2::VIO/3 X = 3.200mm Y = -9.500mm Layer = Signal$TOP
-Node160!!4::GND X = 3.200mm Y = -9.900mm Layer = Signal$TOP
-Node161!!1::VIO/3 X = 4.850mm Y = -10.350mm Layer = Signal$TOP
-Node162!!2::GND X = 5.500mm Y = -10.350mm Layer = Signal$TOP
-Node163!!1::VIO/3 X = 4.850mm Y = -8.650mm Layer = Signal$TOP
-Node164!!2::GND X = 5.500mm Y = -8.650mm Layer = Signal$TOP
-Node165!!1::VIO/3 X = 6.350mm Y = -10.350mm Layer = Signal$TOP
-Node166!!2::GND X = 7.000mm Y = -10.350mm Layer = Signal$TOP
-Node167!!1::VIO/3 X = 6.350mm Y = -8.650mm Layer = Signal$TOP
-Node168!!2::GND X = 7.000mm Y = -8.650mm Layer = Signal$TOP
-Node169!!1::VIO/3 X = 7.850mm Y = -10.350mm Layer = Signal$TOP
-Node170!!2::GND X = 8.500mm Y = -10.350mm Layer = Signal$TOP
-Node171!!1::VIO/3 X = 7.850mm Y = -8.650mm Layer = Signal$TOP
-Node172!!2::GND X = 8.500mm Y = -8.650mm Layer = Signal$TOP
-Node173!!1::VIO/3 X = 9.350mm Y = -10.350mm Layer = Signal$TOP
-Node174!!2::GND X = 10.000mm Y = -10.350mm Layer = Signal$TOP
-Node175!!1::VIO/3 X = 9.350mm Y = -8.650mm Layer = Signal$TOP
-Node176!!2::GND X = 10.000mm Y = -8.650mm Layer = Signal$TOP
-Node177!!1::VIO/3 X = 10.850mm Y = -10.350mm Layer = Signal$TOP
-Node178!!2::GND X = 11.500mm Y = -10.350mm Layer = Signal$TOP
-Node179!!1::VIO/3 X = 10.850mm Y = -8.650mm Layer = Signal$TOP
-Node180!!2::GND X = 11.500mm Y = -8.650mm Layer = Signal$TOP
+Node159!!2::VIO/3 X = 3.200mm Y = -9.500mm Layer = Signal$TOP PadStack = BUMP
+Node160!!4::GND X = 3.200mm Y = -9.900mm Layer = Signal$TOP PadStack = BUMP
+Node161!!1::VIO/3 X = 4.850mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node162!!2::GND X = 5.500mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node163!!1::VIO/3 X = 4.850mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node164!!2::GND X = 5.500mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node165!!1::VIO/3 X = 6.350mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node166!!2::GND X = 7.000mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node167!!1::VIO/3 X = 6.350mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node168!!2::GND X = 7.000mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node169!!1::VIO/3 X = 7.850mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node170!!2::GND X = 8.500mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node171!!1::VIO/3 X = 7.850mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node172!!2::GND X = 8.500mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node173!!1::VIO/3 X = 9.350mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node174!!2::GND X = 10.000mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node175!!1::VIO/3 X = 9.350mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node176!!2::GND X = 10.000mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node177!!1::VIO/3 X = 10.850mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node178!!2::GND X = 11.500mm Y = -10.350mm Layer = Signal$TOP PadStack = CAP_PAD
+Node179!!1::VIO/3 X = 10.850mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node180!!2::GND X = 11.500mm Y = -8.650mm Layer = Signal$TOP PadStack = CAP_PAD
+Node181!!5::GND X = -10.800mm Y = 5.500mm Layer = Signal$TOP PadStack = BUMP
+Node182!!5::GND X = -10.400mm Y = 5.500mm Layer = Signal$TOP PadStack = BUMP
+Node183!!5::GND X = -10.800mm Y = 6.000mm Layer = Signal$TOP PadStack = BUMP
+Node184!!5::GND X = -10.400mm Y = 6.000mm Layer = Signal$TOP PadStack = BUMP
+Node185!!5::GND X = -10.800mm Y = 6.500mm Layer = Signal$TOP PadStack = BUMP
+Node186!!5::GND X = -10.400mm Y = 6.500mm Layer = Signal$TOP PadStack = BUMP
+Node187!!5::GND X = -10.800mm Y = 7.000mm Layer = Signal$TOP PadStack = BUMP
+Node188!!5::GND X = -10.400mm Y = 7.000mm Layer = Signal$TOP PadStack = BUMP
+Node189!!5::GND X = -10.800mm Y = 7.500mm Layer = Signal$TOP PadStack = BUMP
+Node190!!5::GND X = -10.400mm Y = 7.500mm Layer = Signal$TOP PadStack = BUMP
+Node191!!5::GND X = -10.800mm Y = 8.000mm Layer = Signal$TOP PadStack = BUMP
+Node192!!5::GND X = -10.400mm Y = 8.000mm Layer = Signal$TOP PadStack = BUMP
+Node193!!5::GND X = -10.800mm Y = 8.500mm Layer = Signal$TOP PadStack = BUMP
+Node194!!5::GND X = -10.400mm Y = 8.500mm Layer = Signal$TOP PadStack = BUMP
+Node195!!5::GND X = 3.200mm Y = 5.500mm Layer = Signal$TOP PadStack = BUMP
+Node196!!5::GND X = 3.600mm Y = 5.500mm Layer = Signal$TOP PadStack = BUMP
+Node197!!5::GND X = 3.200mm Y = 6.000mm Layer = Signal$TOP PadStack = BUMP
+Node198!!5::GND X = 3.600mm Y = 6.000mm Layer = Signal$TOP PadStack = BUMP
+Node199!!5::GND X = 3.200mm Y = 6.500mm Layer = Signal$TOP PadStack = BUMP
+Node200!!5::GND X = 3.600mm Y = 6.500mm Layer = Signal$TOP PadStack = BUMP
+Node201!!5::GND X = 3.200mm Y = 7.000mm Layer = Signal$TOP PadStack = BUMP
+Node202!!5::GND X = 3.600mm Y = 7.000mm Layer = Signal$TOP PadStack = BUMP
+Node203!!5::GND X = 3.200mm Y = 7.500mm Layer = Signal$TOP PadStack = BUMP
+Node204!!5::GND X = 3.600mm Y = 7.500mm Layer = Signal$TOP PadStack = BUMP
+Node205!!5::GND X = 3.200mm Y = 8.000mm Layer = Signal$TOP PadStack = BUMP
+Node206!!5::GND X = 3.600mm Y = 8.000mm Layer = Signal$TOP PadStack = BUMP
+Node207!!5::GND X = 3.200mm Y = 8.500mm Layer = Signal$TOP PadStack = BUMP
+Node208!!5::GND X = 3.600mm Y = 8.500mm Layer = Signal$TOP PadStack = BUMP
+Node209!!5::GND X = -10.800mm Y = -8.500mm Layer = Signal$TOP PadStack = BUMP
+Node210!!5::GND X = -10.400mm Y = -8.500mm Layer = Signal$TOP PadStack = BUMP
+Node211!!5::GND X = -10.800mm Y = -8.000mm Layer = Signal$TOP PadStack = BUMP
+Node212!!5::GND X = -10.400mm Y = -8.000mm Layer = Signal$TOP PadStack = BUMP
+Node213!!5::GND X = -10.800mm Y = -7.500mm Layer = Signal$TOP PadStack = BUMP
+Node214!!5::GND X = -10.400mm Y = -7.500mm Layer = Signal$TOP PadStack = BUMP
+Node215!!5::GND X = -10.800mm Y = -7.000mm Layer = Signal$TOP PadStack = BUMP
+Node216!!5::GND X = -10.400mm Y = -7.000mm Layer = Signal$TOP PadStack = BUMP
+Node217!!5::GND X = -10.800mm Y = -6.500mm Layer = Signal$TOP PadStack = BUMP
+Node218!!5::GND X = -10.400mm Y = -6.500mm Layer = Signal$TOP PadStack = BUMP
+Node219!!5::GND X = -10.800mm Y = -6.000mm Layer = Signal$TOP PadStack = BUMP
+Node220!!5::GND X = -10.400mm Y = -6.000mm Layer = Signal$TOP PadStack = BUMP
+Node221!!5::GND X = -10.800mm Y = -5.500mm Layer = Signal$TOP PadStack = BUMP
+Node222!!5::GND X = -10.400mm Y = -5.500mm Layer = Signal$TOP PadStack = BUMP
+Node223!!5::GND X = 3.200mm Y = -8.500mm Layer = Signal$TOP PadStack = BUMP
+Node224!!5::GND X = 3.600mm Y = -8.500mm Layer = Signal$TOP PadStack = BUMP
+Node225!!5::GND X = 3.200mm Y = -8.000mm Layer = Signal$TOP PadStack = BUMP
+Node226!!5::GND X = 3.600mm Y = -8.000mm Layer = Signal$TOP PadStack = BUMP
+Node227!!5::GND X = 3.200mm Y = -7.500mm Layer = Signal$TOP PadStack = BUMP
+Node228!!5::GND X = 3.600mm Y = -7.500mm Layer = Signal$TOP PadStack = BUMP
+Node229!!5::GND X = 3.200mm Y = -7.000mm Layer = Signal$TOP PadStack = BUMP
+Node230!!5::GND X = 3.600mm Y = -7.000mm Layer = Signal$TOP PadStack = BUMP
+Node231!!5::GND X = 3.200mm Y = -6.500mm Layer = Signal$TOP PadStack = BUMP
+Node232!!5::GND X = 3.600mm Y = -6.500mm Layer = Signal$TOP PadStack = BUMP
+Node233!!5::GND X = 3.200mm Y = -6.000mm Layer = Signal$TOP PadStack = BUMP
+Node234!!5::GND X = 3.600mm Y = -6.000mm Layer = Signal$TOP PadStack = BUMP
+Node235!!5::GND X = 3.200mm Y = -5.500mm Layer = Signal$TOP PadStack = BUMP
+Node236!!5::GND X = 3.600mm Y = -5.500mm Layer = Signal$TOP PadStack = BUMP
+Node237!!6::GND X = -10.800mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node238!!6::GND X = -8.800mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node239!!6::GND X = -6.800mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node240!!6::GND X = -4.800mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node241!!6::GND X = -2.800mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node242!!6::GND X = -0.800mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node243!!6::GND X = 1.200mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node244!!6::GND X = 3.200mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node245!!6::GND X = 5.200mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node246!!6::GND X = 7.200mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node247!!6::GND X = 9.200mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node248!!6::GND X = 11.200mm Y = -11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node249!!6::GND X = -10.800mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node250!!6::GND X = -8.800mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node251!!6::GND X = -6.800mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node252!!6::GND X = -4.800mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node253!!6::GND X = -2.800mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node254!!6::GND X = -0.800mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node255!!6::GND X = 1.200mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node256!!6::GND X = 3.200mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node257!!6::GND X = 5.200mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node258!!6::GND X = 7.200mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node259!!6::GND X = 9.200mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node260!!6::GND X = 11.200mm Y = -9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node261!!6::GND X = -10.800mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node262!!6::VIO/2 X = -8.800mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node263!!6::VIO/2 X = -6.800mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node264!!6::GND X = -4.800mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node265!!6::GND X = -2.800mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node266!!6::GND X = -0.800mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node267!!6::GND X = 1.200mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node268!!6::GND X = 3.200mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node269!!6::GND X = 5.200mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node270!!6::VIO/3 X = 7.200mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node271!!6::VIO/3 X = 9.200mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node272!!6::GND X = 11.200mm Y = -7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node273!!6::GND X = -10.800mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node274!!6::GND X = -8.800mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node275!!6::GND X = -6.800mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node276!!6::GND X = -4.800mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node277!!6::GND X = -2.800mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node278!!6::GND X = -0.800mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node279!!6::GND X = 1.200mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node280!!6::GND X = 3.200mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node281!!6::GND X = 5.200mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node282!!6::GND X = 7.200mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node283!!6::GND X = 9.200mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node284!!6::GND X = 11.200mm Y = -5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node285!!6::GND X = -10.800mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node286!!6::VCORE/2 X = -8.800mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node287!!6::VCORE/2 X = -6.800mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node288!!6::GND X = -4.800mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node289!!6::GND X = -2.800mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node290!!6::GND X = -0.800mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node291!!6::GND X = 1.200mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node292!!6::GND X = 3.200mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node293!!6::GND X = 5.200mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node294!!6::VCORE/3 X = 7.200mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node295!!6::VCORE/3 X = 9.200mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node296!!6::GND X = 11.200mm Y = -3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node297!!6::GND X = -10.800mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node298!!6::GND X = -8.800mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node299!!6::GND X = -6.800mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node300!!6::GND X = -4.800mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node301!!6::GND X = -2.800mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node302!!6::GND X = -0.800mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node303!!6::GND X = 1.200mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node304!!6::GND X = 3.200mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node305!!6::GND X = 5.200mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node306!!6::GND X = 7.200mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node307!!6::GND X = 9.200mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node308!!6::GND X = 11.200mm Y = -1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node309!!6::GND X = -10.800mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node310!!6::GND X = -8.800mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node311!!6::GND X = -6.800mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node312!!6::GND X = -4.800mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node313!!6::GND X = -2.800mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node314!!6::GND X = -0.800mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node315!!6::GND X = 1.200mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node316!!6::GND X = 3.200mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node317!!6::GND X = 5.200mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node318!!6::GND X = 7.200mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node319!!6::GND X = 9.200mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node320!!6::GND X = 11.200mm Y = 1.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node321!!6::GND X = -10.800mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node322!!6::VCORE/0 X = -8.800mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node323!!6::VCORE/0 X = -6.800mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node324!!6::GND X = -4.800mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node325!!6::GND X = -2.800mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node326!!6::GND X = -0.800mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node327!!6::GND X = 1.200mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node328!!6::GND X = 3.200mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node329!!6::GND X = 5.200mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node330!!6::VCORE/1 X = 7.200mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node331!!6::VCORE/1 X = 9.200mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node332!!6::GND X = 11.200mm Y = 3.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node333!!6::GND X = -10.800mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node334!!6::GND X = -8.800mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node335!!6::GND X = -6.800mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node336!!6::GND X = -4.800mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node337!!6::GND X = -2.800mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node338!!6::GND X = -0.800mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node339!!6::GND X = 1.200mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node340!!6::GND X = 3.200mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node341!!6::GND X = 5.200mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node342!!6::GND X = 7.200mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node343!!6::GND X = 9.200mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node344!!6::GND X = 11.200mm Y = 5.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node345!!6::GND X = -10.800mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node346!!6::VIO/0 X = -8.800mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node347!!6::VIO/0 X = -6.800mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node348!!6::GND X = -4.800mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node349!!6::GND X = -2.800mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node350!!6::GND X = -0.800mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node351!!6::GND X = 1.200mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node352!!6::GND X = 3.200mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node353!!6::GND X = 5.200mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node354!!6::VIO/1 X = 7.200mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node355!!6::VIO/1 X = 9.200mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node356!!6::GND X = 11.200mm Y = 7.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node357!!6::GND X = -10.800mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node358!!6::GND X = -8.800mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node359!!6::GND X = -6.800mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node360!!6::GND X = -4.800mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node361!!6::GND X = -2.800mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node362!!6::GND X = -0.800mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node363!!6::GND X = 1.200mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node364!!6::GND X = 3.200mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node365!!6::GND X = 5.200mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node366!!6::GND X = 7.200mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node367!!6::GND X = 9.200mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node368!!6::GND X = 11.200mm Y = 9.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node369!!6::GND X = -10.800mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node370!!6::GND X = -8.800mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node371!!6::GND X = -6.800mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node372!!6::GND X = -4.800mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node373!!6::GND X = -2.800mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node374!!6::GND X = -0.800mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node375!!6::GND X = 1.200mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node376!!6::GND X = 3.200mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node377!!6::GND X = 5.200mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node378!!6::GND X = 7.200mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node379!!6::GND X = 9.200mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node380!!6::GND X = 11.200mm Y = 11.000mm Layer = Signal$BOTTOM PadStack = LGA_PAD
+Node381!!7::TEMP_SENSE X = -0.125mm Y = 0.000mm Layer = Signal$TOP PadStack = CAP_PAD
+Node382!!7::GND X = 0.525mm Y = 0.000mm Layer = Signal$TOP PadStack = CAP_PAD
 * Trace description lines
 Trace1::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node3!!1::VCORE/0 Width = 0.09mm
 Trace2::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node5!!1::VCORE/0 Width = 0.09mm
@@ -292,342 +509,647 @@ C1 1 3 1u
 R1 3 4 0.024
 L1 4 2 235p
 .EndPartialCkt
+.Part CAP_A Outline = 1mm 0.5mm
+.Part CAP_B Outline = 1.05mm 0.6mm
+.Part DUT Outline = 1.3mm 6.3mm
+.Part LGA_GRID Outline = 24mm 24mm
+.Part NTC_10K Outline = 1mm 0.5mm
 .Connect C1/0 CAP_A Checked = 1
 1 $Package.Node3!!1::VCORE/0
 2 $Package.Node4!!2::GND
 .EndC
+.Component C1/0 -8.825mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C2/0 CAP_A Checked = 1
 1 $Package.Node5!!1::VCORE/0
 2 $Package.Node6!!2::GND
 .EndC
+.Component C2/0 -8.825mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C3/0 CAP_A Checked = 1
 1 $Package.Node7!!1::VCORE/0
 2 $Package.Node8!!2::GND
 .EndC
+.Component C3/0 -7.325mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C4/0 CAP_A Checked = 1
 1 $Package.Node9!!1::VCORE/0
 2 $Package.Node10!!2::GND
 .EndC
+.Component C4/0 -7.325mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C5/0 CAP_A Checked = 1
 1 $Package.Node11!!1::VCORE/0
 2 $Package.Node12!!2::GND
 .EndC
+.Component C5/0 -5.825mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C6/0 CAP_A Checked = 1
 1 $Package.Node13!!1::VCORE/0
 2 $Package.Node14!!2::GND
 .EndC
+.Component C6/0 -5.825mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C7/0 CAP_A Checked = 1
 1 $Package.Node15!!1::VCORE/0
 2 $Package.Node16!!2::GND
 .EndC
+.Component C7/0 -4.325mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C8/0 CAP_A Checked = 1
 1 $Package.Node17!!1::VCORE/0
 2 $Package.Node18!!2::GND
 .EndC
+.Component C8/0 -4.325mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C9/0 CAP_B Checked = 1
 1 $Package.Node19!!1::VCORE/0
 2 $Package.Node20!!2::GND
 .EndC
+.Component C9/0 -2.825mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C10/0 CAP_B Checked = 1
 1 $Package.Node21!!1::VCORE/0
 2 $Package.Node22!!2::GND
 .EndC
+.Component C10/0 -2.825mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C11/0 CAP_A Checked = 1
 1 $Package.Node26!!1::VIO/0
 2 $Package.Node27!!2::GND
 .EndC
+.Component C11/0 -8.825mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C12/0 CAP_A Checked = 1
 1 $Package.Node28!!1::VIO/0
 2 $Package.Node29!!2::GND
 .EndC
+.Component C12/0 -8.825mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C13/0 CAP_A Checked = 1
 1 $Package.Node30!!1::VIO/0
 2 $Package.Node31!!2::GND
 .EndC
+.Component C13/0 -7.325mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C14/0 CAP_A Checked = 1
 1 $Package.Node32!!1::VIO/0
 2 $Package.Node33!!2::GND
 .EndC
+.Component C14/0 -7.325mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C15/0 CAP_A Checked = 1
 1 $Package.Node34!!1::VIO/0
 2 $Package.Node35!!2::GND
 .EndC
+.Component C15/0 -5.825mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C16/0 CAP_A Checked = 1
 1 $Package.Node36!!1::VIO/0
 2 $Package.Node37!!2::GND
 .EndC
+.Component C16/0 -5.825mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C17/0 CAP_A Checked = 1
 1 $Package.Node38!!1::VIO/0
 2 $Package.Node39!!2::GND
 .EndC
+.Component C17/0 -4.325mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C18/0 CAP_A Checked = 1
 1 $Package.Node40!!1::VIO/0
 2 $Package.Node41!!2::GND
 .EndC
+.Component C18/0 -4.325mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C19/0 CAP_B Checked = 1
 1 $Package.Node42!!1::VIO/0
 2 $Package.Node43!!2::GND
 .EndC
+.Component C19/0 -2.825mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C20/0 CAP_B Usage = 0b111000 Checked = 1
 1 $Package.Node44!!1::VIO/0
 2 $Package.Node45!!2::GND
 .EndC
+.Component C20/0 -2.825mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect SITE0 DUT Usage = 0b1000
 1 $Package.Node1!!1::VCORE/0
 2 $Package.Node24!!2::VIO/0
+3 $Package.Node2!!3::GND
+4 $Package.Node25!!4::GND
+5 $Package.Node181!!5::GND
+6 $Package.Node182!!5::GND
+7 $Package.Node183!!5::GND
+8 $Package.Node184!!5::GND
+9 $Package.Node185!!5::GND
+10 $Package.Node186!!5::GND
+11 $Package.Node187!!5::GND
+12 $Package.Node188!!5::GND
+13 $Package.Node189!!5::GND
+14 $Package.Node190!!5::GND
+15 $Package.Node191!!5::GND
+16 $Package.Node192!!5::GND
+17 $Package.Node193!!5::GND
+18 $Package.Node194!!5::GND
 .EndC
+.Component SITE0 -10.600mm 6.800mm StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C1/1 CAP_A Checked = 1
 1 $Package.Node48!!1::VCORE/1
 2 $Package.Node49!!2::GND
 .EndC
+.Component C1/1 5.175mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C2/1 CAP_A Checked = 1
 1 $Package.Node50!!1::VCORE/1
 2 $Package.Node51!!2::GND
 .EndC
+.Component C2/1 5.175mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C3/1 CAP_A Checked = 1
 1 $Package.Node52!!1::VCORE/1
 2 $Package.Node53!!2::GND
 .EndC
+.Component C3/1 6.675mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C4/1 CAP_A Checked = 1
 1 $Package.Node54!!1::VCORE/1
 2 $Package.Node55!!2::GND
 .EndC
+.Component C4/1 6.675mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C5/1 CAP_A Checked = 1
 1 $Package.Node56!!1::VCORE/1
 2 $Package.Node57!!2::GND
 .EndC
+.Component C5/1 8.175mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C6/1 CAP_A Checked = 1
 1 $Package.Node58!!1::VCORE/1
 2 $Package.Node59!!2::GND
 .EndC
+.Component C6/1 8.175mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C7/1 CAP_A Checked = 1
 1 $Package.Node60!!1::VCORE/1
 2 $Package.Node61!!2::GND
 .EndC
+.Component C7/1 9.675mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C8/1 CAP_A Checked = 1
 1 $Package.Node62!!1::VCORE/1
 2 $Package.Node63!!2::GND
 .EndC
+.Component C8/1 9.675mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C9/1 CAP_B Checked = 1
 1 $Package.Node64!!1::VCORE/1
 2 $Package.Node65!!2::GND
 .EndC
+.Component C9/1 11.175mm 8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C10/1 CAP_B Checked = 1
 1 $Package.Node66!!1::VCORE/1
 2 $Package.Node67!!2::GND
 .EndC
+.Component C10/1 11.175mm 10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C11/1 CAP_A Checked = 1
 1 $Package.Node71!!1::VIO/1
 2 $Package.Node72!!2::GND
 .EndC
+.Component C11/1 5.175mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C12/1 CAP_A Checked = 1
 1 $Package.Node73!!1::VIO/1
 2 $Package.Node74!!2::GND
 .EndC
+.Component C12/1 5.175mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C13/1 CAP_A Checked = 1
 1 $Package.Node75!!1::VIO/1
 2 $Package.Node76!!2::GND
 .EndC
+.Component C13/1 6.675mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C14/1 CAP_A Checked = 1
 1 $Package.Node77!!1::VIO/1
 2 $Package.Node78!!2::GND
 .EndC
+.Component C14/1 6.675mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C15/1 CAP_A Checked = 1
 1 $Package.Node79!!1::VIO/1
 2 $Package.Node80!!2::GND
 .EndC
+.Component C15/1 8.175mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C16/1 CAP_A Checked = 1
 1 $Package.Node81!!1::VIO/1
 2 $Package.Node82!!2::GND
 .EndC
+.Component C16/1 8.175mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C17/1 CAP_A Checked = 1
 1 $Package.Node83!!1::VIO/1
 2 $Package.Node84!!2::GND
 .EndC
+.Component C17/1 9.675mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C18/1 CAP_A Checked = 1
 1 $Package.Node85!!1::VIO/1
 2 $Package.Node86!!2::GND
 .EndC
+.Component C18/1 9.675mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C19/1 CAP_B Checked = 1
 1 $Package.Node87!!1::VIO/1
 2 $Package.Node88!!2::GND
 .EndC
+.Component C19/1 11.175mm 3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C20/1 CAP_B Usage = 0b111000 Checked = 1
 1 $Package.Node89!!1::VIO/1
 2 $Package.Node90!!2::GND
 .EndC
+.Component C20/1 11.175mm 5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect SITE1 DUT Usage = 0b1000
 1 $Package.Node46!!1::VCORE/1
 2 $Package.Node69!!2::VIO/1
+3 $Package.Node47!!3::GND
+4 $Package.Node70!!4::GND
+5 $Package.Node195!!5::GND
+6 $Package.Node196!!5::GND
+7 $Package.Node197!!5::GND
+8 $Package.Node198!!5::GND
+9 $Package.Node199!!5::GND
+10 $Package.Node200!!5::GND
+11 $Package.Node201!!5::GND
+12 $Package.Node202!!5::GND
+13 $Package.Node203!!5::GND
+14 $Package.Node204!!5::GND
+15 $Package.Node205!!5::GND
+16 $Package.Node206!!5::GND
+17 $Package.Node207!!5::GND
+18 $Package.Node208!!5::GND
 .EndC
+.Component SITE1 3.400mm 6.800mm StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C1/2 CAP_A Checked = 1
 1 $Package.Node93!!1::VCORE/2
 2 $Package.Node94!!2::GND
 .EndC
+.Component C1/2 -8.825mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C2/2 CAP_A Checked = 1
 1 $Package.Node95!!1::VCORE/2
 2 $Package.Node96!!2::GND
 .EndC
+.Component C2/2 -8.825mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C3/2 CAP_A Checked = 1
 1 $Package.Node97!!1::VCORE/2
 2 $Package.Node98!!2::GND
 .EndC
+.Component C3/2 -7.325mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C4/2 CAP_A Checked = 1
 1 $Package.Node99!!1::VCORE/2
 2 $Package.Node100!!2::GND
 .EndC
+.Component C4/2 -7.325mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C5/2 CAP_A Checked = 1
 1 $Package.Node101!!1::VCORE/2
 2 $Package.Node102!!2::GND
 .EndC
+.Component C5/2 -5.825mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C6/2 CAP_A Checked = 1
 1 $Package.Node103!!1::VCORE/2
 2 $Package.Node104!!2::GND
 .EndC
+.Component C6/2 -5.825mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C7/2 CAP_A Checked = 1
 1 $Package.Node105!!1::VCORE/2
 2 $Package.Node106!!2::GND
 .EndC
+.Component C7/2 -4.325mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C8/2 CAP_A Checked = 1
 1 $Package.Node107!!1::VCORE/2
 2 $Package.Node108!!2::GND
 .EndC
+.Component C8/2 -4.325mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C9/2 CAP_B Checked = 1
 1 $Package.Node109!!1::VCORE/2
 2 $Package.Node110!!2::GND
 .EndC
+.Component C9/2 -2.825mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C10/2 CAP_B Checked = 1
 1 $Package.Node111!!1::VCORE/2
 2 $Package.Node112!!2::GND
 .EndC
+.Component C10/2 -2.825mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C11/2 CAP_A Checked = 1
 1 $Package.Node116!!1::VIO/2
 2 $Package.Node117!!2::GND
 .EndC
+.Component C11/2 -8.825mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C12/2 CAP_A Checked = 1
 1 $Package.Node118!!1::VIO/2
 2 $Package.Node119!!2::GND
 .EndC
+.Component C12/2 -8.825mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C13/2 CAP_A Checked = 1
 1 $Package.Node120!!1::VIO/2
 2 $Package.Node121!!2::GND
 .EndC
+.Component C13/2 -7.325mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C14/2 CAP_A Checked = 1
 1 $Package.Node122!!1::VIO/2
 2 $Package.Node123!!2::GND
 .EndC
+.Component C14/2 -7.325mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C15/2 CAP_A Checked = 1
 1 $Package.Node124!!1::VIO/2
 2 $Package.Node125!!2::GND
 .EndC
+.Component C15/2 -5.825mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C16/2 CAP_A Checked = 1
 1 $Package.Node126!!1::VIO/2
 2 $Package.Node127!!2::GND
 .EndC
+.Component C16/2 -5.825mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C17/2 CAP_A Checked = 1
 1 $Package.Node128!!1::VIO/2
 2 $Package.Node129!!2::GND
 .EndC
+.Component C17/2 -4.325mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C18/2 CAP_A Checked = 1
 1 $Package.Node130!!1::VIO/2
 2 $Package.Node131!!2::GND
 .EndC
+.Component C18/2 -4.325mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C19/2 CAP_B Checked = 1
 1 $Package.Node132!!1::VIO/2
 2 $Package.Node133!!2::GND
 .EndC
+.Component C19/2 -2.825mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C20/2 CAP_B Usage = 0b111000 Checked = 1
 1 $Package.Node134!!1::VIO/2
 2 $Package.Node135!!2::GND
 .EndC
+.Component C20/2 -2.825mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect SITE2 DUT Usage = 0b1000
 1 $Package.Node91!!1::VCORE/2
 2 $Package.Node114!!2::VIO/2
+3 $Package.Node92!!3::GND
+4 $Package.Node115!!4::GND
+5 $Package.Node209!!5::GND
+6 $Package.Node210!!5::GND
+7 $Package.Node211!!5::GND
+8 $Package.Node212!!5::GND
+9 $Package.Node213!!5::GND
+10 $Package.Node214!!5::GND
+11 $Package.Node215!!5::GND
+12 $Package.Node216!!5::GND
+13 $Package.Node217!!5::GND
+14 $Package.Node218!!5::GND
+15 $Package.Node219!!5::GND
+16 $Package.Node220!!5::GND
+17 $Package.Node221!!5::GND
+18 $Package.Node222!!5::GND
 .EndC
+.Component SITE2 -10.600mm -7.200mm StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C1/3 CAP_A Checked = 1
 1 $Package.Node138!!1::VCORE/3
 2 $Package.Node139!!2::GND
 .EndC
+.Component C1/3 5.175mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C2/3 CAP_A Checked = 1
 1 $Package.Node140!!1::VCORE/3
 2 $Package.Node141!!2::GND
 .EndC
+.Component C2/3 5.175mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C3/3 CAP_A Checked = 1
 1 $Package.Node142!!1::VCORE/3
 2 $Package.Node143!!2::GND
 .EndC
+.Component C3/3 6.675mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C4/3 CAP_A Checked = 1
 1 $Package.Node144!!1::VCORE/3
 2 $Package.Node145!!2::GND
 .EndC
+.Component C4/3 6.675mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C5/3 CAP_A Checked = 1
 1 $Package.Node146!!1::VCORE/3
 2 $Package.Node147!!2::GND
 .EndC
+.Component C5/3 8.175mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C6/3 CAP_A Checked = 1
 1 $Package.Node148!!1::VCORE/3
 2 $Package.Node149!!2::GND
 .EndC
+.Component C6/3 8.175mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C7/3 CAP_A Checked = 1
 1 $Package.Node150!!1::VCORE/3
 2 $Package.Node151!!2::GND
 .EndC
+.Component C7/3 9.675mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C8/3 CAP_A Checked = 1
 1 $Package.Node152!!1::VCORE/3
 2 $Package.Node153!!2::GND
 .EndC
+.Component C8/3 9.675mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C9/3 CAP_B Checked = 1
 1 $Package.Node154!!1::VCORE/3
 2 $Package.Node155!!2::GND
 .EndC
+.Component C9/3 11.175mm -5.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C10/3 CAP_B Checked = 1
 1 $Package.Node156!!1::VCORE/3
 2 $Package.Node157!!2::GND
 .EndC
+.Component C10/3 11.175mm -3.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C11/3 CAP_A Checked = 1
 1 $Package.Node161!!1::VIO/3
 2 $Package.Node162!!2::GND
 .EndC
+.Component C11/3 5.175mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C12/3 CAP_A Checked = 1
 1 $Package.Node163!!1::VIO/3
 2 $Package.Node164!!2::GND
 .EndC
+.Component C12/3 5.175mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C13/3 CAP_A Checked = 1
 1 $Package.Node165!!1::VIO/3
 2 $Package.Node166!!2::GND
 .EndC
+.Component C13/3 6.675mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C14/3 CAP_A Checked = 1
 1 $Package.Node167!!1::VIO/3
 2 $Package.Node168!!2::GND
 .EndC
+.Component C14/3 6.675mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C15/3 CAP_A Checked = 1
 1 $Package.Node169!!1::VIO/3
 2 $Package.Node170!!2::GND
 .EndC
+.Component C15/3 8.175mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C16/3 CAP_A Checked = 1
 1 $Package.Node171!!1::VIO/3
 2 $Package.Node172!!2::GND
 .EndC
+.Component C16/3 8.175mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C17/3 CAP_A Checked = 1
 1 $Package.Node173!!1::VIO/3
 2 $Package.Node174!!2::GND
 .EndC
+.Component C17/3 9.675mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C18/3 CAP_A Checked = 1
 1 $Package.Node175!!1::VIO/3
 2 $Package.Node176!!2::GND
 .EndC
+.Component C18/3 9.675mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C19/3 CAP_B Checked = 1
 1 $Package.Node177!!1::VIO/3
 2 $Package.Node178!!2::GND
 .EndC
+.Component C19/3 11.175mm -10.350mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect C20/3 CAP_B Usage = 0b111000 Checked = 1
 1 $Package.Node179!!1::VIO/3
 2 $Package.Node180!!2::GND
 .EndC
+.Component C20/3 11.175mm -8.650mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Connect SITE3 DUT Usage = 0b1000
 1 $Package.Node136!!1::VCORE/3
 2 $Package.Node159!!2::VIO/3
+3 $Package.Node137!!3::GND
+4 $Package.Node160!!4::GND
+5 $Package.Node223!!5::GND
+6 $Package.Node224!!5::GND
+7 $Package.Node225!!5::GND
+8 $Package.Node226!!5::GND
+9 $Package.Node227!!5::GND
+10 $Package.Node228!!5::GND
+11 $Package.Node229!!5::GND
+12 $Package.Node230!!5::GND
+13 $Package.Node231!!5::GND
+14 $Package.Node232!!5::GND
+15 $Package.Node233!!5::GND
+16 $Package.Node234!!5::GND
+17 $Package.Node235!!5::GND
+18 $Package.Node236!!5::GND
 .EndC
+.Component SITE3 3.400mm -7.200mm StartLayer = Signal$TOP AttachLayer = TopAir
+.Connect LGA1 LGA_GRID
+1 $Package.Node237!!6::GND
+2 $Package.Node238!!6::GND
+3 $Package.Node239!!6::GND
+4 $Package.Node240!!6::GND
+5 $Package.Node241!!6::GND
+6 $Package.Node242!!6::GND
+7 $Package.Node243!!6::GND
+8 $Package.Node244!!6::GND
+9 $Package.Node245!!6::GND
+10 $Package.Node246!!6::GND
+11 $Package.Node247!!6::GND
+12 $Package.Node248!!6::GND
+13 $Package.Node249!!6::GND
+14 $Package.Node250!!6::GND
+15 $Package.Node251!!6::GND
+16 $Package.Node252!!6::GND
+17 $Package.Node253!!6::GND
+18 $Package.Node254!!6::GND
+19 $Package.Node255!!6::GND
+20 $Package.Node256!!6::GND
+21 $Package.Node257!!6::GND
+22 $Package.Node258!!6::GND
+23 $Package.Node259!!6::GND
+24 $Package.Node260!!6::GND
+25 $Package.Node261!!6::GND
+26 $Package.Node262!!6::VIO/2
+27 $Package.Node263!!6::VIO/2
+28 $Package.Node264!!6::GND
+29 $Package.Node265!!6::GND
+30 $Package.Node266!!6::GND
+31 $Package.Node267!!6::GND
+32 $Package.Node268!!6::GND
+33 $Package.Node269!!6::GND
+34 $Package.Node270!!6::VIO/3
+35 $Package.Node271!!6::VIO/3
+36 $Package.Node272!!6::GND
+37 $Package.Node273!!6::GND
+38 $Package.Node274!!6::GND
+39 $Package.Node275!!6::GND
+40 $Package.Node276!!6::GND
+41 $Package.Node277!!6::GND
+42 $Package.Node278!!6::GND
+43 $Package.Node279!!6::GND
+44 $Package.Node280!!6::GND
+45 $Package.Node281!!6::GND
+46 $Package.Node282!!6::GND
+47 $Package.Node283!!6::GND
+48 $Package.Node284!!6::GND
+49 $Package.Node285!!6::GND
+50 $Package.Node286!!6::VCORE/2
+51 $Package.Node287!!6::VCORE/2
+52 $Package.Node288!!6::GND
+53 $Package.Node289!!6::GND
+54 $Package.Node290!!6::GND
+55 $Package.Node291!!6::GND
+56 $Package.Node292!!6::GND
+57 $Package.Node293!!6::GND
+58 $Package.Node294!!6::VCORE/3
+59 $Package.Node295!!6::VCORE/3
+60 $Package.Node296!!6::GND
+61 $Package.Node297!!6::GND
+62 $Package.Node298!!6::GND
+63 $Package.Node299!!6::GND
+64 $Package.Node300!!6::GND
+65 $Package.Node301!!6::GND
+66 $Package.Node302!!6::GND
+67 $Package.Node303!!6::GND
+68 $Package.Node304!!6::GND
+69 $Package.Node305!!6::GND
+70 $Package.Node306!!6::GND
+71 $Package.Node307!!6::GND
+72 $Package.Node308!!6::GND
+73 $Package.Node309!!6::GND
+74 $Package.Node310!!6::GND
+75 $Package.Node311!!6::GND
+76 $Package.Node312!!6::GND
+77 $Package.Node313!!6::GND
+78 $Package.Node314!!6::GND
+79 $Package.Node315!!6::GND
+80 $Package.Node316!!6::GND
+81 $Package.Node317!!6::GND
+82 $Package.Node318!!6::GND
+83 $Package.Node319!!6::GND
+84 $Package.Node320!!6::GND
+85 $Package.Node321!!6::GND
+86 $Package.Node322!!6::VCORE/0
+87 $Package.Node323!!6::VCORE/0
+88 $Package.Node324!!6::GND
+89 $Package.Node325!!6::GND
+90 $Package.Node326!!6::GND
+91 $Package.Node327!!6::GND
+92 $Package.Node328!!6::GND
+93 $Package.Node329!!6::GND
+94 $Package.Node330!!6::VCORE/1
+95 $Package.Node331!!6::VCORE/1
+96 $Package.Node332!!6::GND
+97 $Package.Node333!!6::GND
+98 $Package.Node334!!6::GND
+99 $Package.Node335!!6::GND
+100 $Package.Node336!!6::GND
+101 $Package.Node337!!6::GND
+102 $Package.Node338!!6::GND
+103 $Package.Node339!!6::GND
+104 $Package.Node340!!6::GND
+105 $Package.Node341!!6::GND
+106 $Package.Node342!!6::GND
+107 $Package.Node343!!6::GND
+108 $Package.Node344!!6::GND
+109 $Package.Node345!!6::GND
+110 $Package.Node346!!6::VIO/0
+111 $Package.Node347!!6::VIO/0
+112 $Package.Node348!!6::GND
+113 $Package.Node349!!6::GND
+114 $Package.Node350!!6::GND
+115 $Package.Node351!!6::GND
+116 $Package.Node352!!6::GND
+117 $Package.Node353!!6::GND
+118 $Package.Node354!!6::VIO/1
+119 $Package.Node355!!6::VIO/1
+120 $Package.Node356!!6::GND
+121 $Package.Node357!!6::GND
+122 $Package.Node358!!6::GND
+123 $Package.Node359!!6::GND
+124 $Package.Node360!!6::GND
+125 $Package.Node361!!6::GND
+126 $Package.Node362!!6::GND
+127 $Package.Node363!!6::GND
+128 $Package.Node364!!6::GND
+129 $Package.Node365!!6::GND
+130 $Package.Node366!!6::GND
+131 $Package.Node367!!6::GND
+132 $Package.Node368!!6::GND
+133 $Package.Node369!!6::GND
+134 $Package.Node370!!6::GND
+135 $Package.Node371!!6::GND
+136 $Package.Node372!!6::GND
+137 $Package.Node373!!6::GND
+138 $Package.Node374!!6::GND
+139 $Package.Node375!!6::GND
+140 $Package.Node376!!6::GND
+141 $Package.Node377!!6::GND
+142 $Package.Node378!!6::GND
+143 $Package.Node379!!6::GND
+144 $Package.Node380!!6::GND
+.EndC
+.Component LGA1 0.200mm 0.000mm StartLayer = Signal$BOTTOM AttachLayer = BottomAir
+.Connect RT1 NTC_10K
+1 $Package.Node381!!7::TEMP_SENSE
+2 $Package.Node382!!7::GND
+.EndC
+.Component RT1 0.200mm 0.000mm Rotation = 0 StartLayer = Signal$TOP AttachLayer = TopAir
 .Port
 Port1_SITE0::VCORE/0 Auto GenFromCktInstance="SITE0" GenFromCktModel="DUT"
 + PositiveTerminal $Package.Node1!!1::VCORE/0
