@@ -2,13 +2,13 @@
 
 다중 SITE MLO·PCB의 PWR 채널별 임피던스 편차를 검토하고, 제거할 Decap 목록과 PowerSI에서 다시 열 새 SPD를 만드는 한국어 Windows 앱입니다.
 
-[Windows x64 설치 파일과 HTML 안내서](https://github.com/yunhyok/SPD-PI-Adjust/releases/latest) · [사용 안내서 원문](docs/help.html) · [배포 구성요소 고지](packaging/notices/THIRD_PARTY_NOTICES.txt)
+[Windows x64 설치 파일과 HTML 안내서](https://github.com/yunhyok/SPD-PI-Adjust/releases/latest) · [사용 안내서 원문](docs/help.html) · [변경 이력](CHANGELOG.md) · [배포 구성요소 고지](packaging/notices/THIRD_PARTY_NOTICES.txt)
 
 ![합성 예제의 PI 곡선과 SITE별 변화](docs/main.png)
 
 ## 설치와 첫 실행
 
-1. Releases의 `SPD-PI-Adjust-0.1.0-Setup-x64.exe` 실행. 기본 경로는 `C:\Program Files\SPD PI Adjust`이며 설치 단계에서 다른 드라이브와 폴더를 지정할 수 있습니다.
+1. Releases의 `SPD-PI-Adjust-<버전>-Setup-x64.exe` 실행. 기본 경로는 `C:\Program Files\SPD PI Adjust`이며 설치 단계에서 다른 드라이브와 폴더를 지정할 수 있습니다.
 2. 시작 메뉴에서 **SPD PI Adjust → 예제 열기** 선택. **DUT 자동 선택** 후 8/12개 확인. 예제에는 DUT 포트 8개와 LGA 포트 4개가 있습니다.
 3. VCORE에서 100 MHz 편차 17.67% → 예상 3.31%, 10개 제거 확인. VIO는 목표 이내이므로 그대로 유지합니다.
 4. SITE 0 행 더블클릭 → **구리층 읽기** → **Decap 선택**. 개별 체크로 예상값을 갱신할 수 있습니다. **추천 복원**은 해당 채널 전체의 선택을 되돌립니다.
@@ -29,7 +29,7 @@
 
 ![설계 NET마다 DUT와 LGA를 구분해 측정 포트 선택](docs/ports.png)
 
-포트명 또는 SPD 단자 정보가 모호하면 자동 선택을 보류합니다. NET·채널·SITE는 직접 수정할 수 있습니다. 포트 선택은 전체 S 행렬에서 Z를 구한 뒤 비교할 대각 원소를 지정합니다. 다른 포트는 개방 조건입니다.
+포트명 또는 SPD 단자 정보가 모호하면 자동 선택을 보류합니다. NET·채널·SITE는 직접 수정할 수 있습니다. NET을 고치면 끝의 SITE 번호에서 채널과 SITE를 함께 채웁니다. 포트 선택은 전체 S 행렬에서 Z를 구한 뒤 비교할 대각 원소를 지정합니다. 다른 포트는 개방 조건입니다.
 
 ![합성 예제의 구리층, DUT PAD 및 비활성화 대상](docs/map.png)
 
@@ -44,7 +44,7 @@
 
 ## 계산 기준과 한계
 
-- 각 주파수와 전원 채널에서 SITE별 **|Zii|**를 비교합니다. **편차(%) = 100 × (최댓값 − 산술평균) / 산술평균**. 모든 목표의 상한 이하가 기준입니다. 주파수 샘플 사이에서는 복소 임피던스를 선형 보간하며 외삽하지 않습니다.
+- 각 주파수와 전원 채널에서 SITE별 **|Zii|**를 비교합니다. **편차(%) = 100 × (최댓값 − 산술평균) / 산술평균**. 모든 목표의 상한 이하가 기준입니다. 주파수 샘플 사이에서는 복소 임피던스를 선형 보간하며 외삽하지 않습니다. 단위 환산의 반올림 차이(상대 1e-9 이내)만 있는 목표는 해당 샘플로 처리합니다.
 - 이미 목표 이내인 채널은 유지합니다. 공칭 용량이 작은 순서, 같은 용량에서는 동일 NET의 DUT PAD에 가까운 순서를 기본으로 합니다. 필요하면 큰 용량의 후보까지 탐색합니다. 자동 탐색은 원본 최댓값 증가를 제한하고 SITE별 잔여 수량도 고려합니다.
 - .PartialCkt의 선형 RLC 소자와 SPD의 물리 위치로 등가 회로를 구성합니다. 원본 Zii에 부품 제거 전후의 등가 임피던스 차이를 더합니다. 분산된 배치에는 거리 순서의 사다리 회로를 적용합니다. 계수와 선택 방식은 안내서 09절에 공개합니다.
 - **예상값은 후보 비교용입니다.** DUT 포트만으로 내부 전달 임피던스를 유일하게 복원할 수 없습니다. 실제 배선 경로·평면 전류·변경 후 상호 결합은 새로 해석하지 않습니다. 근사 계수는 한정된 설계 사례에서 조정했습니다. 다른 적층과 공진 구간에서는 오차가 커질 수 있습니다. 최종 판정은 반드시 PowerSI 재해석 결과를 사용할 것.
@@ -53,7 +53,7 @@
 
 ## 개발 및 빌드
 
-Python 3.12 x64와 Inno Setup 7의 `ISCC.exe` 사용. 저장소 루트에서 PowerShell로 실행합니다.
+Python 3.12 x64와 Inno Setup 6.3 이상(7 포함)의 `ISCC.exe` 사용. `ISCC.exe`는 PATH 또는 표준 설치 폴더에서 찾습니다. 저장소 루트에서 PowerShell로 실행합니다.
 
 ```powershell
 python -m venv .venv
@@ -65,6 +65,13 @@ python -m venv .venv
 ```
 
 빌드 스크립트는 NVRTC를 통한 PTX 컴파일, 테스트, PyInstaller 번들, 내장 예제의 읽기·예측·새 SPD 저장 및 재파싱 검사, 설치 파일과 단일 HTML 안내서 생성을 수행합니다. 결과물은 `dist`에 생성됩니다. 설치된 실행 파일도 `--self-test`로 확인할 수 있습니다. GPU가 있으면 `--self-test-cuda`를 사용합니다. 종료 코드 0이면 통과이며 CUDA를 사용하지 못하면 GPU 검사에서 3을 반환합니다.
+
+### 릴리즈
+
+GitHub Actions의 **Build and release** 워크플로(`.github/workflows/release.yml`)가 같은 `packaging/build.ps1`을 Windows 러너에서 실행합니다. Pull request에서는 테스트, 번들 자체 검사, 설치 파일 생성까지 확인하고 산출물을 14일간 보관합니다. 러너에는 NVIDIA GPU가 없으므로 CUDA 실행 경로는 GPU가 있는 PC에서 `--self-test-cuda`로 확인합니다.
+
+1. `pi_adjust/__init__.py`, `docs/help.html`, `packaging/installer.iss`, `packaging/notices/THIRD_PARTY_NOTICES.txt`의 버전을 올리고 `CHANGELOG.md` 맨 위에 해당 버전의 절을 추가합니다. `tests/test_packaging.py`가 서로 일치하는지 검사합니다.
+2. main에 병합한 뒤 Actions에서 **Build and release → Run workflow**를 main에서 `publish`를 켜고 실행합니다. 빌드가 통과하면 워크플로가 `v<버전>` 태그와 릴리즈를 만들고 설치 파일, HTML 안내서, SHA-256 목록을 올립니다. 같은 버전의 태그가 이미 있으면 빌드 전에 중단합니다.
 
 ## 참고 자료
 

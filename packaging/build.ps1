@@ -3,7 +3,14 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 $python = (Resolve-Path '.venv\Scripts\python.exe').Path
 $version = & $python -c "from pi_adjust import __version__; print(__version__)"
 if ($LASTEXITCODE -or !$version) { throw 'Version unavailable' }
-$iscc = (Get-Command iscc.exe).Source
+# Use ISCC from PATH, else the newest standard Inno Setup folder.
+$iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+if (!$iscc) {
+    $iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" `
+        -ErrorAction SilentlyContinue | Sort-Object FullName -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+if (!$iscc) { throw 'Inno Setup ISCC.exe not found' }
 $folder = 'dist\SPD PI Adjust'
 $prefix = "SPD-PI-Adjust-$version"
 & $python packaging/compile_cuda.py
