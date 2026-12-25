@@ -1,0 +1,76 @@
+# SPD PI Adjust
+
+다중 SITE MLO·PCB의 PWR 채널별 임피던스 편차를 검토하고, 제거할 Decap 목록과 PowerSI에서 다시 열 새 SPD를 만드는 한국어 Windows 앱입니다.
+
+[Windows x64 설치 파일과 HTML 안내서](https://github.com/yunhyok/SPD-PI-Adjust/releases/latest) · [사용 안내서 원문](docs/help.html) · [배포 구성요소 고지](packaging/notices/THIRD_PARTY_NOTICES.txt)
+
+![합성 예제의 PI 곡선과 SITE별 변화](docs/main.png)
+
+## 설치와 첫 실행
+
+1. Releases의 `SPD-PI-Adjust-0.1.0-Setup-x64.exe` 실행. 기본 경로는 `C:\Program Files\SPD PI Adjust`이며 설치 단계에서 다른 드라이브와 폴더를 지정할 수 있습니다.
+2. 시작 메뉴에서 **SPD PI Adjust → 예제 열기** 선택. **DUT 자동 선택** 후 8/12개 확인. 예제에는 DUT 포트 8개와 LGA 포트 4개가 있습니다.
+3. VCORE에서 100 MHz 편차 17.67% → 예상 3.31%, 10개 제거 확인. VIO는 목표 이내이므로 그대로 유지합니다.
+4. SITE 0 행 더블클릭 → **구리층 읽기** → **Decap 선택**. 개별 체크로 예상값을 갱신할 수 있습니다. **추천 복원**은 해당 채널 전체의 선택을 되돌립니다.
+5. **F1**에서 단계별 안내서를 열거나 그림을 포함한 HTML 파일로 저장합니다.
+
+예제는 합성 데이터입니다. 실제 PowerSI 재해석에는 원본 설계가 필요합니다. 설치 파일은 디지털 서명이 없으며 릴리스에 SHA-256 목록을 함께 제공합니다. Windows 10/11 x64 대상. 사용 PC에 Python과 Excel을 별도로 설치할 필요가 없습니다.
+
+## 실제 설계 작업
+
+| 단계 | 입력 또는 동작 | 확인할 항목 |
+|---|---|---|
+| 1. 파일 열기 | 원본 SPD와 같은 상태의 .sNp 또는 .ts | 해석 조건과 Decap 상태의 일치 |
+| 2. 포트 연결 | SPD의 .Port·NET과 Touchstone 주석 대조 | 한 NET에 한 포트, 전체 SITE의 측정 방향 |
+| 3. 목표 설정 | 기본 100 MHz·5%, 주파수별 최대 3개 | 원본과 예상 편차, 잔여 수량 |
+| 4. 부품 확인 | DUT PAD·Decap 도면, 구리층, SPICE 원문 | 용량, RefDes, 전원 핀에서 PAD까지의 거리 |
+| 5. 결과 저장 | HTML 검토 보고서와 새 SPD | 추가 제거 부품의 Usage만 Disabled로 변경 |
+| 6. 재해석 비교 | PowerSI에서 다시 얻은 Touchstone | 같은 방향의 실제 편차와 절대 임피던스 |
+
+![설계 NET마다 DUT와 LGA를 구분해 측정 포트 선택](docs/ports.png)
+
+포트명 또는 SPD 단자 정보가 모호하면 자동 선택을 보류합니다. NET·채널·SITE는 직접 수정할 수 있습니다. 포트 선택은 전체 S 행렬에서 Z를 구한 뒤 비교할 대각 원소를 지정합니다. 다른 포트는 개방 조건입니다.
+
+![합성 예제의 구리층, DUT PAD 및 비활성화 대상](docs/map.png)
+
+## CPU 병렬 처리와 CUDA
+
+**분석 → 연산 설정** 또는 **Ctrl+E**로 작업 수, 계산 장치, 실제 처리 내역을 확인합니다. 설정 저장 후 설계를 다시 여세요.
+
+- 대형 SPD와 Touchstone을 동시에 읽습니다. 연속된 숫자는 파일 구간별 프로세스에서 변환하고, 여러 채널의 제거 탐색은 기존 작업 프로세스에 분산합니다. CPU 행렬 연산은 주파수를 나눠 여러 스레드에서 처리합니다.
+- 자동 모드에서는 64~256포트에 CUDA를 우선 적용합니다. **NVIDIA CUDA 우선**은 작은 파일도 GPU에서 시도합니다. **CPU 전용**과 작업 수 1을 함께 선택하면 순차 처리됩니다.
+- NVIDIA 드라이버의 CUDA 12.0 이상 지원 및 연산 능력 7.5 이상 장치 필요. Windows 설치본은 별도 CUDA Toolkit이 필요 없습니다. 장치 오류 또는 역행렬 검사 실패 시 CPU로 전환하고 이유를 표시합니다. GPU 가속 범위는 복소 배정밀도 행렬 변환입니다.
+- GPU 전송 비용과 CPU 성능에 따라 실행 시간이 달라집니다. GPU 동작은 **NVIDIA CUDA 우선 → 예제 열기 → 선택 적용 → 연산**에서 장치명과 51점으로 확인합니다.
+
+## 계산 기준과 한계
+
+- 각 주파수와 전원 채널에서 SITE별 **|Zii|**를 비교합니다. **편차(%) = 100 × (최댓값 − 산술평균) / 산술평균**. 모든 목표의 상한 이하가 기준입니다. 주파수 샘플 사이에서는 복소 임피던스를 선형 보간하며 외삽하지 않습니다.
+- 이미 목표 이내인 채널은 유지합니다. 공칭 용량이 작은 순서, 같은 용량에서는 동일 NET의 DUT PAD에 가까운 순서를 기본으로 합니다. 필요하면 큰 용량의 후보까지 탐색합니다. 자동 탐색은 원본 최댓값 증가를 제한하고 SITE별 잔여 수량도 고려합니다.
+- .PartialCkt의 선형 RLC 소자와 SPD의 물리 위치로 등가 회로를 구성합니다. 원본 Zii에 부품 제거 전후의 등가 임피던스 차이를 더합니다. 분산된 배치에는 거리 순서의 사다리 회로를 적용합니다. 계수와 선택 방식은 안내서 09절에 공개합니다.
+- **예상값은 후보 비교용입니다.** DUT 포트만으로 내부 전달 임피던스를 유일하게 복원할 수 없습니다. 실제 배선 경로·평면 전류·변경 후 상호 결합은 새로 해석하지 않습니다. 근사 계수는 한정된 설계 사례에서 조정했습니다. 다른 적층과 공진 구간에서는 오차가 커질 수 있습니다. 최종 판정은 반드시 PowerSI 재해석 결과를 사용할 것.
+- 텍스트 SPD, 명시된 좌표 단위, 두 단자 PWR–GND Decap, 내장 수동 RLC 모델을 대상으로 합니다. 원본과 기존 파일을 덮어쓰지 않습니다. 변경 대상은 .Connect의 `Usage = 0b111000`이며 기존 비활성 부품은 보존합니다. 원본 변경 여부와 출력 바이트를 검사합니다.
+- 구리 형상은 선택한 한 NET의 참고용 투영입니다. 폴리곤·원·직선 배선 등을 표시하며 생략된 형상이나 한도 도달은 안내합니다. 입력 파일은 PC에서 처리합니다. 검토 보고서에는 NET과 위치가 포함되므로 공유 범위에 주의하세요.
+
+## 개발 및 빌드
+
+Python 3.12 x64와 Inno Setup 7의 `ISCC.exe` 사용. 저장소 루트에서 PowerShell로 실행합니다.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-build.txt
+.\.venv\Scripts\python packaging/compile_cuda.py
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python run_app.py
+.\packaging\build.ps1
+```
+
+빌드 스크립트는 NVRTC를 통한 PTX 컴파일, 테스트, PyInstaller 번들, 내장 예제의 읽기·예측·새 SPD 저장 및 재파싱 검사, 설치 파일과 단일 HTML 안내서 생성을 수행합니다. 결과물은 `dist`에 생성됩니다. 설치된 실행 파일도 `--self-test`로 확인할 수 있습니다. GPU가 있으면 `--self-test-cuda`를 사용합니다. 종료 코드 0이면 통과이며 CUDA를 사용하지 못하면 GPU 검사에서 3을 반환합니다.
+
+## 참고 자료
+
+- 기존 [Decap Adjustment](https://github.com/yunhyok/decap-adjustment)의 부품 상태 처리 및 거리 기준
+- [IBIS Touchstone 2.0 사양](https://ibis.org/touchstone_ver2.0/touchstone_ver2_0.pdf)의 네트워크 데이터 및 기준 저항 표기
+- [AMD UG583 배치 개요](https://docs.amd.com/r/en-US/ug583-ultrascale-pcb-design/Capacitor-Placement-Background)와 [장착 인덕턴스](https://docs.amd.com/r/en-US/ug583-ultrascale-pcb-design/Capacitor-Mounting-Inductance)의 설계상 고려 사항
+- [Qt for Python 라이선스](https://doc.qt.io/qtforpython-6/licenses.html) 및 [Qt 공개 라이선스 안내](https://www.qt.io/development/open-source-lgpl-obligations)
+- [NVIDIA CUDA Driver API](https://docs.nvidia.com/cuda/archive/12.0.1/cuda-driver-api/group__CUDA__EXEC.html) 및 [NVRTC](https://docs.nvidia.com/cuda/archive/12.0.1/nvrtc/index.html)
+- [PyInstaller의 Windows 다중 프로세스 지원](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#multi-processing)

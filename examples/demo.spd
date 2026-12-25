@@ -1,0 +1,669 @@
+Title Synthetic training data - parser example only, not a simulation project
+.Shape Signal$PWRpkgshape
+Polygon1::VCORE/0+ -11.300mm 9.000mm -10.100mm 9.000mm -8.800mm 7.800mm -3.100mm 7.800mm -2.300mm 8.600mm -2.300mm 10.400mm -3.100mm 11.200mm -8.800mm 11.200mm -10.100mm 10.000mm -11.300mm 10.000mm
+Circle2::VCORE/0- -6.800mm 9.500mm 0.32mm
+Polygon3::VIO/0+ -11.300mm 4.000mm -10.100mm 4.000mm -8.800mm 2.800mm -3.100mm 2.800mm -2.300mm 3.600mm -2.300mm 5.400mm -3.100mm 6.200mm -8.800mm 6.200mm -10.100mm 5.000mm -11.300mm 5.000mm
+Circle4::VIO/0- -6.800mm 4.500mm 0.32mm
+Polygon5::VCORE/1+ 2.700mm 9.000mm 3.900mm 9.000mm 5.200mm 7.800mm 10.900mm 7.800mm 11.700mm 8.600mm 11.700mm 10.400mm 10.900mm 11.200mm 5.200mm 11.200mm 3.900mm 10.000mm 2.700mm 10.000mm
+Circle6::VCORE/1- 7.200mm 9.500mm 0.32mm
+Polygon7::VIO/1+ 2.700mm 4.000mm 3.900mm 4.000mm 5.200mm 2.800mm 10.900mm 2.800mm 11.700mm 3.600mm 11.700mm 5.400mm 10.900mm 6.200mm 5.200mm 6.200mm 3.900mm 5.000mm 2.700mm 5.000mm
+Circle8::VIO/1- 7.200mm 4.500mm 0.32mm
+Polygon9::VCORE/2+ -11.300mm -5.000mm -10.100mm -5.000mm -8.800mm -6.200mm -3.100mm -6.200mm -2.300mm -5.400mm -2.300mm -3.600mm -3.100mm -2.800mm -8.800mm -2.800mm -10.100mm -4.000mm -11.300mm -4.000mm
+Circle10::VCORE/2- -6.800mm -4.500mm 0.32mm
+Polygon11::VIO/2+ -11.300mm -10.000mm -10.100mm -10.000mm -8.800mm -11.200mm -3.100mm -11.200mm -2.300mm -10.400mm -2.300mm -8.600mm -3.100mm -7.800mm -8.800mm -7.800mm -10.100mm -9.000mm -11.300mm -9.000mm
+Circle12::VIO/2- -6.800mm -9.500mm 0.32mm
+Polygon13::VCORE/3+ 2.700mm -5.000mm 3.900mm -5.000mm 5.200mm -6.200mm 10.900mm -6.200mm 11.700mm -5.400mm 11.700mm -3.600mm 10.900mm -2.800mm 5.200mm -2.800mm 3.900mm -4.000mm 2.700mm -4.000mm
+Circle14::VCORE/3- 7.200mm -4.500mm 0.32mm
+Polygon15::VIO/3+ 2.700mm -10.000mm 3.900mm -10.000mm 5.200mm -11.200mm 10.900mm -11.200mm 11.700mm -10.400mm 11.700mm -8.600mm 10.900mm -7.800mm 5.200mm -7.800mm 3.900mm -9.000mm 2.700mm -9.000mm
+Circle16::VIO/3- 7.200mm -9.500mm 0.32mm
+.EndShape
+* Node description lines
+Node1!!1::VCORE/0 X = -10.800mm Y = 9.500mm Layer = Signal$TOP
+Node2!!3::GND X = -10.800mm Y = 9.100mm Layer = Signal$TOP
+Node3!!1::VCORE/0 X = -9.150mm Y = 8.650mm Layer = Signal$TOP
+Node4!!2::GND X = -8.500mm Y = 8.650mm Layer = Signal$TOP
+Node5!!1::VCORE/0 X = -9.150mm Y = 10.350mm Layer = Signal$TOP
+Node6!!2::GND X = -8.500mm Y = 10.350mm Layer = Signal$TOP
+Node7!!1::VCORE/0 X = -7.650mm Y = 8.650mm Layer = Signal$TOP
+Node8!!2::GND X = -7.000mm Y = 8.650mm Layer = Signal$TOP
+Node9!!1::VCORE/0 X = -7.650mm Y = 10.350mm Layer = Signal$TOP
+Node10!!2::GND X = -7.000mm Y = 10.350mm Layer = Signal$TOP
+Node11!!1::VCORE/0 X = -6.150mm Y = 8.650mm Layer = Signal$TOP
+Node12!!2::GND X = -5.500mm Y = 8.650mm Layer = Signal$TOP
+Node13!!1::VCORE/0 X = -6.150mm Y = 10.350mm Layer = Signal$TOP
+Node14!!2::GND X = -5.500mm Y = 10.350mm Layer = Signal$TOP
+Node15!!1::VCORE/0 X = -4.650mm Y = 8.650mm Layer = Signal$TOP
+Node16!!2::GND X = -4.000mm Y = 8.650mm Layer = Signal$TOP
+Node17!!1::VCORE/0 X = -4.650mm Y = 10.350mm Layer = Signal$TOP
+Node18!!2::GND X = -4.000mm Y = 10.350mm Layer = Signal$TOP
+Node19!!1::VCORE/0 X = -3.150mm Y = 8.650mm Layer = Signal$TOP
+Node20!!2::GND X = -2.500mm Y = 8.650mm Layer = Signal$TOP
+Node21!!1::VCORE/0 X = -3.150mm Y = 10.350mm Layer = Signal$TOP
+Node22!!2::GND X = -2.500mm Y = 10.350mm Layer = Signal$TOP
+Node23!!1::VCORE/0 X = -2.800mm Y = 9.500mm Layer = Signal$TOP
+Node24!!2::VIO/0 X = -10.800mm Y = 4.500mm Layer = Signal$TOP
+Node25!!4::GND X = -10.800mm Y = 4.100mm Layer = Signal$TOP
+Node26!!1::VIO/0 X = -9.150mm Y = 3.650mm Layer = Signal$TOP
+Node27!!2::GND X = -8.500mm Y = 3.650mm Layer = Signal$TOP
+Node28!!1::VIO/0 X = -9.150mm Y = 5.350mm Layer = Signal$TOP
+Node29!!2::GND X = -8.500mm Y = 5.350mm Layer = Signal$TOP
+Node30!!1::VIO/0 X = -7.650mm Y = 3.650mm Layer = Signal$TOP
+Node31!!2::GND X = -7.000mm Y = 3.650mm Layer = Signal$TOP
+Node32!!1::VIO/0 X = -7.650mm Y = 5.350mm Layer = Signal$TOP
+Node33!!2::GND X = -7.000mm Y = 5.350mm Layer = Signal$TOP
+Node34!!1::VIO/0 X = -6.150mm Y = 3.650mm Layer = Signal$TOP
+Node35!!2::GND X = -5.500mm Y = 3.650mm Layer = Signal$TOP
+Node36!!1::VIO/0 X = -6.150mm Y = 5.350mm Layer = Signal$TOP
+Node37!!2::GND X = -5.500mm Y = 5.350mm Layer = Signal$TOP
+Node38!!1::VIO/0 X = -4.650mm Y = 3.650mm Layer = Signal$TOP
+Node39!!2::GND X = -4.000mm Y = 3.650mm Layer = Signal$TOP
+Node40!!1::VIO/0 X = -4.650mm Y = 5.350mm Layer = Signal$TOP
+Node41!!2::GND X = -4.000mm Y = 5.350mm Layer = Signal$TOP
+Node42!!1::VIO/0 X = -3.150mm Y = 3.650mm Layer = Signal$TOP
+Node43!!2::GND X = -2.500mm Y = 3.650mm Layer = Signal$TOP
+Node44!!1::VIO/0 X = -3.150mm Y = 5.350mm Layer = Signal$TOP
+Node45!!2::GND X = -2.500mm Y = 5.350mm Layer = Signal$TOP
+Node46!!1::VCORE/1 X = 3.200mm Y = 9.500mm Layer = Signal$TOP
+Node47!!3::GND X = 3.200mm Y = 9.100mm Layer = Signal$TOP
+Node48!!1::VCORE/1 X = 4.850mm Y = 8.650mm Layer = Signal$TOP
+Node49!!2::GND X = 5.500mm Y = 8.650mm Layer = Signal$TOP
+Node50!!1::VCORE/1 X = 4.850mm Y = 10.350mm Layer = Signal$TOP
+Node51!!2::GND X = 5.500mm Y = 10.350mm Layer = Signal$TOP
+Node52!!1::VCORE/1 X = 6.350mm Y = 8.650mm Layer = Signal$TOP
+Node53!!2::GND X = 7.000mm Y = 8.650mm Layer = Signal$TOP
+Node54!!1::VCORE/1 X = 6.350mm Y = 10.350mm Layer = Signal$TOP
+Node55!!2::GND X = 7.000mm Y = 10.350mm Layer = Signal$TOP
+Node56!!1::VCORE/1 X = 7.850mm Y = 8.650mm Layer = Signal$TOP
+Node57!!2::GND X = 8.500mm Y = 8.650mm Layer = Signal$TOP
+Node58!!1::VCORE/1 X = 7.850mm Y = 10.350mm Layer = Signal$TOP
+Node59!!2::GND X = 8.500mm Y = 10.350mm Layer = Signal$TOP
+Node60!!1::VCORE/1 X = 9.350mm Y = 8.650mm Layer = Signal$TOP
+Node61!!2::GND X = 10.000mm Y = 8.650mm Layer = Signal$TOP
+Node62!!1::VCORE/1 X = 9.350mm Y = 10.350mm Layer = Signal$TOP
+Node63!!2::GND X = 10.000mm Y = 10.350mm Layer = Signal$TOP
+Node64!!1::VCORE/1 X = 10.850mm Y = 8.650mm Layer = Signal$TOP
+Node65!!2::GND X = 11.500mm Y = 8.650mm Layer = Signal$TOP
+Node66!!1::VCORE/1 X = 10.850mm Y = 10.350mm Layer = Signal$TOP
+Node67!!2::GND X = 11.500mm Y = 10.350mm Layer = Signal$TOP
+Node68!!1::VCORE/1 X = 11.200mm Y = 9.500mm Layer = Signal$TOP
+Node69!!2::VIO/1 X = 3.200mm Y = 4.500mm Layer = Signal$TOP
+Node70!!4::GND X = 3.200mm Y = 4.100mm Layer = Signal$TOP
+Node71!!1::VIO/1 X = 4.850mm Y = 3.650mm Layer = Signal$TOP
+Node72!!2::GND X = 5.500mm Y = 3.650mm Layer = Signal$TOP
+Node73!!1::VIO/1 X = 4.850mm Y = 5.350mm Layer = Signal$TOP
+Node74!!2::GND X = 5.500mm Y = 5.350mm Layer = Signal$TOP
+Node75!!1::VIO/1 X = 6.350mm Y = 3.650mm Layer = Signal$TOP
+Node76!!2::GND X = 7.000mm Y = 3.650mm Layer = Signal$TOP
+Node77!!1::VIO/1 X = 6.350mm Y = 5.350mm Layer = Signal$TOP
+Node78!!2::GND X = 7.000mm Y = 5.350mm Layer = Signal$TOP
+Node79!!1::VIO/1 X = 7.850mm Y = 3.650mm Layer = Signal$TOP
+Node80!!2::GND X = 8.500mm Y = 3.650mm Layer = Signal$TOP
+Node81!!1::VIO/1 X = 7.850mm Y = 5.350mm Layer = Signal$TOP
+Node82!!2::GND X = 8.500mm Y = 5.350mm Layer = Signal$TOP
+Node83!!1::VIO/1 X = 9.350mm Y = 3.650mm Layer = Signal$TOP
+Node84!!2::GND X = 10.000mm Y = 3.650mm Layer = Signal$TOP
+Node85!!1::VIO/1 X = 9.350mm Y = 5.350mm Layer = Signal$TOP
+Node86!!2::GND X = 10.000mm Y = 5.350mm Layer = Signal$TOP
+Node87!!1::VIO/1 X = 10.850mm Y = 3.650mm Layer = Signal$TOP
+Node88!!2::GND X = 11.500mm Y = 3.650mm Layer = Signal$TOP
+Node89!!1::VIO/1 X = 10.850mm Y = 5.350mm Layer = Signal$TOP
+Node90!!2::GND X = 11.500mm Y = 5.350mm Layer = Signal$TOP
+Node91!!1::VCORE/2 X = -10.800mm Y = -4.500mm Layer = Signal$TOP
+Node92!!3::GND X = -10.800mm Y = -4.900mm Layer = Signal$TOP
+Node93!!1::VCORE/2 X = -9.150mm Y = -5.350mm Layer = Signal$TOP
+Node94!!2::GND X = -8.500mm Y = -5.350mm Layer = Signal$TOP
+Node95!!1::VCORE/2 X = -9.150mm Y = -3.650mm Layer = Signal$TOP
+Node96!!2::GND X = -8.500mm Y = -3.650mm Layer = Signal$TOP
+Node97!!1::VCORE/2 X = -7.650mm Y = -5.350mm Layer = Signal$TOP
+Node98!!2::GND X = -7.000mm Y = -5.350mm Layer = Signal$TOP
+Node99!!1::VCORE/2 X = -7.650mm Y = -3.650mm Layer = Signal$TOP
+Node100!!2::GND X = -7.000mm Y = -3.650mm Layer = Signal$TOP
+Node101!!1::VCORE/2 X = -6.150mm Y = -5.350mm Layer = Signal$TOP
+Node102!!2::GND X = -5.500mm Y = -5.350mm Layer = Signal$TOP
+Node103!!1::VCORE/2 X = -6.150mm Y = -3.650mm Layer = Signal$TOP
+Node104!!2::GND X = -5.500mm Y = -3.650mm Layer = Signal$TOP
+Node105!!1::VCORE/2 X = -4.650mm Y = -5.350mm Layer = Signal$TOP
+Node106!!2::GND X = -4.000mm Y = -5.350mm Layer = Signal$TOP
+Node107!!1::VCORE/2 X = -4.650mm Y = -3.650mm Layer = Signal$TOP
+Node108!!2::GND X = -4.000mm Y = -3.650mm Layer = Signal$TOP
+Node109!!1::VCORE/2 X = -3.150mm Y = -5.350mm Layer = Signal$TOP
+Node110!!2::GND X = -2.500mm Y = -5.350mm Layer = Signal$TOP
+Node111!!1::VCORE/2 X = -3.150mm Y = -3.650mm Layer = Signal$TOP
+Node112!!2::GND X = -2.500mm Y = -3.650mm Layer = Signal$TOP
+Node113!!1::VCORE/2 X = -2.800mm Y = -4.500mm Layer = Signal$TOP
+Node114!!2::VIO/2 X = -10.800mm Y = -9.500mm Layer = Signal$TOP
+Node115!!4::GND X = -10.800mm Y = -9.900mm Layer = Signal$TOP
+Node116!!1::VIO/2 X = -9.150mm Y = -10.350mm Layer = Signal$TOP
+Node117!!2::GND X = -8.500mm Y = -10.350mm Layer = Signal$TOP
+Node118!!1::VIO/2 X = -9.150mm Y = -8.650mm Layer = Signal$TOP
+Node119!!2::GND X = -8.500mm Y = -8.650mm Layer = Signal$TOP
+Node120!!1::VIO/2 X = -7.650mm Y = -10.350mm Layer = Signal$TOP
+Node121!!2::GND X = -7.000mm Y = -10.350mm Layer = Signal$TOP
+Node122!!1::VIO/2 X = -7.650mm Y = -8.650mm Layer = Signal$TOP
+Node123!!2::GND X = -7.000mm Y = -8.650mm Layer = Signal$TOP
+Node124!!1::VIO/2 X = -6.150mm Y = -10.350mm Layer = Signal$TOP
+Node125!!2::GND X = -5.500mm Y = -10.350mm Layer = Signal$TOP
+Node126!!1::VIO/2 X = -6.150mm Y = -8.650mm Layer = Signal$TOP
+Node127!!2::GND X = -5.500mm Y = -8.650mm Layer = Signal$TOP
+Node128!!1::VIO/2 X = -4.650mm Y = -10.350mm Layer = Signal$TOP
+Node129!!2::GND X = -4.000mm Y = -10.350mm Layer = Signal$TOP
+Node130!!1::VIO/2 X = -4.650mm Y = -8.650mm Layer = Signal$TOP
+Node131!!2::GND X = -4.000mm Y = -8.650mm Layer = Signal$TOP
+Node132!!1::VIO/2 X = -3.150mm Y = -10.350mm Layer = Signal$TOP
+Node133!!2::GND X = -2.500mm Y = -10.350mm Layer = Signal$TOP
+Node134!!1::VIO/2 X = -3.150mm Y = -8.650mm Layer = Signal$TOP
+Node135!!2::GND X = -2.500mm Y = -8.650mm Layer = Signal$TOP
+Node136!!1::VCORE/3 X = 3.200mm Y = -4.500mm Layer = Signal$TOP
+Node137!!3::GND X = 3.200mm Y = -4.900mm Layer = Signal$TOP
+Node138!!1::VCORE/3 X = 4.850mm Y = -5.350mm Layer = Signal$TOP
+Node139!!2::GND X = 5.500mm Y = -5.350mm Layer = Signal$TOP
+Node140!!1::VCORE/3 X = 4.850mm Y = -3.650mm Layer = Signal$TOP
+Node141!!2::GND X = 5.500mm Y = -3.650mm Layer = Signal$TOP
+Node142!!1::VCORE/3 X = 6.350mm Y = -5.350mm Layer = Signal$TOP
+Node143!!2::GND X = 7.000mm Y = -5.350mm Layer = Signal$TOP
+Node144!!1::VCORE/3 X = 6.350mm Y = -3.650mm Layer = Signal$TOP
+Node145!!2::GND X = 7.000mm Y = -3.650mm Layer = Signal$TOP
+Node146!!1::VCORE/3 X = 7.850mm Y = -5.350mm Layer = Signal$TOP
+Node147!!2::GND X = 8.500mm Y = -5.350mm Layer = Signal$TOP
+Node148!!1::VCORE/3 X = 7.850mm Y = -3.650mm Layer = Signal$TOP
+Node149!!2::GND X = 8.500mm Y = -3.650mm Layer = Signal$TOP
+Node150!!1::VCORE/3 X = 9.350mm Y = -5.350mm Layer = Signal$TOP
+Node151!!2::GND X = 10.000mm Y = -5.350mm Layer = Signal$TOP
+Node152!!1::VCORE/3 X = 9.350mm Y = -3.650mm Layer = Signal$TOP
+Node153!!2::GND X = 10.000mm Y = -3.650mm Layer = Signal$TOP
+Node154!!1::VCORE/3 X = 10.850mm Y = -5.350mm Layer = Signal$TOP
+Node155!!2::GND X = 11.500mm Y = -5.350mm Layer = Signal$TOP
+Node156!!1::VCORE/3 X = 10.850mm Y = -3.650mm Layer = Signal$TOP
+Node157!!2::GND X = 11.500mm Y = -3.650mm Layer = Signal$TOP
+Node158!!1::VCORE/3 X = 11.200mm Y = -4.500mm Layer = Signal$TOP
+Node159!!2::VIO/3 X = 3.200mm Y = -9.500mm Layer = Signal$TOP
+Node160!!4::GND X = 3.200mm Y = -9.900mm Layer = Signal$TOP
+Node161!!1::VIO/3 X = 4.850mm Y = -10.350mm Layer = Signal$TOP
+Node162!!2::GND X = 5.500mm Y = -10.350mm Layer = Signal$TOP
+Node163!!1::VIO/3 X = 4.850mm Y = -8.650mm Layer = Signal$TOP
+Node164!!2::GND X = 5.500mm Y = -8.650mm Layer = Signal$TOP
+Node165!!1::VIO/3 X = 6.350mm Y = -10.350mm Layer = Signal$TOP
+Node166!!2::GND X = 7.000mm Y = -10.350mm Layer = Signal$TOP
+Node167!!1::VIO/3 X = 6.350mm Y = -8.650mm Layer = Signal$TOP
+Node168!!2::GND X = 7.000mm Y = -8.650mm Layer = Signal$TOP
+Node169!!1::VIO/3 X = 7.850mm Y = -10.350mm Layer = Signal$TOP
+Node170!!2::GND X = 8.500mm Y = -10.350mm Layer = Signal$TOP
+Node171!!1::VIO/3 X = 7.850mm Y = -8.650mm Layer = Signal$TOP
+Node172!!2::GND X = 8.500mm Y = -8.650mm Layer = Signal$TOP
+Node173!!1::VIO/3 X = 9.350mm Y = -10.350mm Layer = Signal$TOP
+Node174!!2::GND X = 10.000mm Y = -10.350mm Layer = Signal$TOP
+Node175!!1::VIO/3 X = 9.350mm Y = -8.650mm Layer = Signal$TOP
+Node176!!2::GND X = 10.000mm Y = -8.650mm Layer = Signal$TOP
+Node177!!1::VIO/3 X = 10.850mm Y = -10.350mm Layer = Signal$TOP
+Node178!!2::GND X = 11.500mm Y = -10.350mm Layer = Signal$TOP
+Node179!!1::VIO/3 X = 10.850mm Y = -8.650mm Layer = Signal$TOP
+Node180!!2::GND X = 11.500mm Y = -8.650mm Layer = Signal$TOP
+* Trace description lines
+Trace1::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node3!!1::VCORE/0 Width = 0.09mm
+Trace2::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node5!!1::VCORE/0 Width = 0.09mm
+Trace3::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node7!!1::VCORE/0 Width = 0.09mm
+Trace4::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node9!!1::VCORE/0 Width = 0.09mm
+Trace5::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node11!!1::VCORE/0 Width = 0.09mm
+Trace6::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node13!!1::VCORE/0 Width = 0.09mm
+Trace7::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node15!!1::VCORE/0 Width = 0.09mm
+Trace8::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node17!!1::VCORE/0 Width = 0.09mm
+Trace9::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node19!!1::VCORE/0 Width = 0.09mm
+Trace10::VCORE/0 StartingNode = Node1!!1::VCORE/0 EndingNode = Node21!!1::VCORE/0 Width = 0.09mm
+Trace11::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node26!!1::VIO/0 Width = 0.09mm
+Trace12::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node28!!1::VIO/0 Width = 0.09mm
+Trace13::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node30!!1::VIO/0 Width = 0.09mm
+Trace14::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node32!!1::VIO/0 Width = 0.09mm
+Trace15::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node34!!1::VIO/0 Width = 0.09mm
+Trace16::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node36!!1::VIO/0 Width = 0.09mm
+Trace17::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node38!!1::VIO/0 Width = 0.09mm
+Trace18::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node40!!1::VIO/0 Width = 0.09mm
+Trace19::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node42!!1::VIO/0 Width = 0.09mm
+Trace20::VIO/0 StartingNode = Node24!!2::VIO/0 EndingNode = Node44!!1::VIO/0 Width = 0.09mm
+Trace21::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node48!!1::VCORE/1 Width = 0.09mm
+Trace22::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node50!!1::VCORE/1 Width = 0.09mm
+Trace23::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node52!!1::VCORE/1 Width = 0.09mm
+Trace24::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node54!!1::VCORE/1 Width = 0.09mm
+Trace25::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node56!!1::VCORE/1 Width = 0.09mm
+Trace26::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node58!!1::VCORE/1 Width = 0.09mm
+Trace27::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node60!!1::VCORE/1 Width = 0.09mm
+Trace28::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node62!!1::VCORE/1 Width = 0.09mm
+Trace29::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node64!!1::VCORE/1 Width = 0.09mm
+Trace30::VCORE/1 StartingNode = Node46!!1::VCORE/1 EndingNode = Node66!!1::VCORE/1 Width = 0.09mm
+Trace31::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node71!!1::VIO/1 Width = 0.09mm
+Trace32::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node73!!1::VIO/1 Width = 0.09mm
+Trace33::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node75!!1::VIO/1 Width = 0.09mm
+Trace34::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node77!!1::VIO/1 Width = 0.09mm
+Trace35::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node79!!1::VIO/1 Width = 0.09mm
+Trace36::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node81!!1::VIO/1 Width = 0.09mm
+Trace37::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node83!!1::VIO/1 Width = 0.09mm
+Trace38::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node85!!1::VIO/1 Width = 0.09mm
+Trace39::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node87!!1::VIO/1 Width = 0.09mm
+Trace40::VIO/1 StartingNode = Node69!!2::VIO/1 EndingNode = Node89!!1::VIO/1 Width = 0.09mm
+Trace41::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node93!!1::VCORE/2 Width = 0.09mm
+Trace42::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node95!!1::VCORE/2 Width = 0.09mm
+Trace43::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node97!!1::VCORE/2 Width = 0.09mm
+Trace44::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node99!!1::VCORE/2 Width = 0.09mm
+Trace45::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node101!!1::VCORE/2 Width = 0.09mm
+Trace46::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node103!!1::VCORE/2 Width = 0.09mm
+Trace47::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node105!!1::VCORE/2 Width = 0.09mm
+Trace48::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node107!!1::VCORE/2 Width = 0.09mm
+Trace49::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node109!!1::VCORE/2 Width = 0.09mm
+Trace50::VCORE/2 StartingNode = Node91!!1::VCORE/2 EndingNode = Node111!!1::VCORE/2 Width = 0.09mm
+Trace51::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node116!!1::VIO/2 Width = 0.09mm
+Trace52::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node118!!1::VIO/2 Width = 0.09mm
+Trace53::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node120!!1::VIO/2 Width = 0.09mm
+Trace54::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node122!!1::VIO/2 Width = 0.09mm
+Trace55::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node124!!1::VIO/2 Width = 0.09mm
+Trace56::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node126!!1::VIO/2 Width = 0.09mm
+Trace57::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node128!!1::VIO/2 Width = 0.09mm
+Trace58::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node130!!1::VIO/2 Width = 0.09mm
+Trace59::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node132!!1::VIO/2 Width = 0.09mm
+Trace60::VIO/2 StartingNode = Node114!!2::VIO/2 EndingNode = Node134!!1::VIO/2 Width = 0.09mm
+Trace61::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node138!!1::VCORE/3 Width = 0.09mm
+Trace62::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node140!!1::VCORE/3 Width = 0.09mm
+Trace63::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node142!!1::VCORE/3 Width = 0.09mm
+Trace64::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node144!!1::VCORE/3 Width = 0.09mm
+Trace65::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node146!!1::VCORE/3 Width = 0.09mm
+Trace66::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node148!!1::VCORE/3 Width = 0.09mm
+Trace67::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node150!!1::VCORE/3 Width = 0.09mm
+Trace68::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node152!!1::VCORE/3 Width = 0.09mm
+Trace69::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node154!!1::VCORE/3 Width = 0.09mm
+Trace70::VCORE/3 StartingNode = Node136!!1::VCORE/3 EndingNode = Node156!!1::VCORE/3 Width = 0.09mm
+Trace71::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node161!!1::VIO/3 Width = 0.09mm
+Trace72::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node163!!1::VIO/3 Width = 0.09mm
+Trace73::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node165!!1::VIO/3 Width = 0.09mm
+Trace74::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node167!!1::VIO/3 Width = 0.09mm
+Trace75::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node169!!1::VIO/3 Width = 0.09mm
+Trace76::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node171!!1::VIO/3 Width = 0.09mm
+Trace77::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node173!!1::VIO/3 Width = 0.09mm
+Trace78::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node175!!1::VIO/3 Width = 0.09mm
+Trace79::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node177!!1::VIO/3 Width = 0.09mm
+Trace80::VIO/3 StartingNode = Node159!!2::VIO/3 EndingNode = Node179!!1::VIO/3 Width = 0.09mm
+* Circuit description lines
+.PartialCkt CAP_A ExtNode = 1 2
+* Property : C = 100[nF]
+C1 1 3 100n
+R1 3 4 0.033
+L1 4 2 165p
+.EndPartialCkt
+.PartialCkt CAP_B ExtNode = 1 2
+* Property : C = 1[uF]
+C1 1 3 1u
+R1 3 4 0.024
+L1 4 2 235p
+.EndPartialCkt
+.Connect C1/0 CAP_A Checked = 1
+1 $Package.Node3!!1::VCORE/0
+2 $Package.Node4!!2::GND
+.EndC
+.Connect C2/0 CAP_A Checked = 1
+1 $Package.Node5!!1::VCORE/0
+2 $Package.Node6!!2::GND
+.EndC
+.Connect C3/0 CAP_A Checked = 1
+1 $Package.Node7!!1::VCORE/0
+2 $Package.Node8!!2::GND
+.EndC
+.Connect C4/0 CAP_A Checked = 1
+1 $Package.Node9!!1::VCORE/0
+2 $Package.Node10!!2::GND
+.EndC
+.Connect C5/0 CAP_A Checked = 1
+1 $Package.Node11!!1::VCORE/0
+2 $Package.Node12!!2::GND
+.EndC
+.Connect C6/0 CAP_A Checked = 1
+1 $Package.Node13!!1::VCORE/0
+2 $Package.Node14!!2::GND
+.EndC
+.Connect C7/0 CAP_A Checked = 1
+1 $Package.Node15!!1::VCORE/0
+2 $Package.Node16!!2::GND
+.EndC
+.Connect C8/0 CAP_A Checked = 1
+1 $Package.Node17!!1::VCORE/0
+2 $Package.Node18!!2::GND
+.EndC
+.Connect C9/0 CAP_B Checked = 1
+1 $Package.Node19!!1::VCORE/0
+2 $Package.Node20!!2::GND
+.EndC
+.Connect C10/0 CAP_B Checked = 1
+1 $Package.Node21!!1::VCORE/0
+2 $Package.Node22!!2::GND
+.EndC
+.Connect C11/0 CAP_A Checked = 1
+1 $Package.Node26!!1::VIO/0
+2 $Package.Node27!!2::GND
+.EndC
+.Connect C12/0 CAP_A Checked = 1
+1 $Package.Node28!!1::VIO/0
+2 $Package.Node29!!2::GND
+.EndC
+.Connect C13/0 CAP_A Checked = 1
+1 $Package.Node30!!1::VIO/0
+2 $Package.Node31!!2::GND
+.EndC
+.Connect C14/0 CAP_A Checked = 1
+1 $Package.Node32!!1::VIO/0
+2 $Package.Node33!!2::GND
+.EndC
+.Connect C15/0 CAP_A Checked = 1
+1 $Package.Node34!!1::VIO/0
+2 $Package.Node35!!2::GND
+.EndC
+.Connect C16/0 CAP_A Checked = 1
+1 $Package.Node36!!1::VIO/0
+2 $Package.Node37!!2::GND
+.EndC
+.Connect C17/0 CAP_A Checked = 1
+1 $Package.Node38!!1::VIO/0
+2 $Package.Node39!!2::GND
+.EndC
+.Connect C18/0 CAP_A Checked = 1
+1 $Package.Node40!!1::VIO/0
+2 $Package.Node41!!2::GND
+.EndC
+.Connect C19/0 CAP_B Checked = 1
+1 $Package.Node42!!1::VIO/0
+2 $Package.Node43!!2::GND
+.EndC
+.Connect C20/0 CAP_B Usage = 0b111000 Checked = 1
+1 $Package.Node44!!1::VIO/0
+2 $Package.Node45!!2::GND
+.EndC
+.Connect SITE0 DUT Usage = 0b1000
+1 $Package.Node1!!1::VCORE/0
+2 $Package.Node24!!2::VIO/0
+.EndC
+.Connect C1/1 CAP_A Checked = 1
+1 $Package.Node48!!1::VCORE/1
+2 $Package.Node49!!2::GND
+.EndC
+.Connect C2/1 CAP_A Checked = 1
+1 $Package.Node50!!1::VCORE/1
+2 $Package.Node51!!2::GND
+.EndC
+.Connect C3/1 CAP_A Checked = 1
+1 $Package.Node52!!1::VCORE/1
+2 $Package.Node53!!2::GND
+.EndC
+.Connect C4/1 CAP_A Checked = 1
+1 $Package.Node54!!1::VCORE/1
+2 $Package.Node55!!2::GND
+.EndC
+.Connect C5/1 CAP_A Checked = 1
+1 $Package.Node56!!1::VCORE/1
+2 $Package.Node57!!2::GND
+.EndC
+.Connect C6/1 CAP_A Checked = 1
+1 $Package.Node58!!1::VCORE/1
+2 $Package.Node59!!2::GND
+.EndC
+.Connect C7/1 CAP_A Checked = 1
+1 $Package.Node60!!1::VCORE/1
+2 $Package.Node61!!2::GND
+.EndC
+.Connect C8/1 CAP_A Checked = 1
+1 $Package.Node62!!1::VCORE/1
+2 $Package.Node63!!2::GND
+.EndC
+.Connect C9/1 CAP_B Checked = 1
+1 $Package.Node64!!1::VCORE/1
+2 $Package.Node65!!2::GND
+.EndC
+.Connect C10/1 CAP_B Checked = 1
+1 $Package.Node66!!1::VCORE/1
+2 $Package.Node67!!2::GND
+.EndC
+.Connect C11/1 CAP_A Checked = 1
+1 $Package.Node71!!1::VIO/1
+2 $Package.Node72!!2::GND
+.EndC
+.Connect C12/1 CAP_A Checked = 1
+1 $Package.Node73!!1::VIO/1
+2 $Package.Node74!!2::GND
+.EndC
+.Connect C13/1 CAP_A Checked = 1
+1 $Package.Node75!!1::VIO/1
+2 $Package.Node76!!2::GND
+.EndC
+.Connect C14/1 CAP_A Checked = 1
+1 $Package.Node77!!1::VIO/1
+2 $Package.Node78!!2::GND
+.EndC
+.Connect C15/1 CAP_A Checked = 1
+1 $Package.Node79!!1::VIO/1
+2 $Package.Node80!!2::GND
+.EndC
+.Connect C16/1 CAP_A Checked = 1
+1 $Package.Node81!!1::VIO/1
+2 $Package.Node82!!2::GND
+.EndC
+.Connect C17/1 CAP_A Checked = 1
+1 $Package.Node83!!1::VIO/1
+2 $Package.Node84!!2::GND
+.EndC
+.Connect C18/1 CAP_A Checked = 1
+1 $Package.Node85!!1::VIO/1
+2 $Package.Node86!!2::GND
+.EndC
+.Connect C19/1 CAP_B Checked = 1
+1 $Package.Node87!!1::VIO/1
+2 $Package.Node88!!2::GND
+.EndC
+.Connect C20/1 CAP_B Usage = 0b111000 Checked = 1
+1 $Package.Node89!!1::VIO/1
+2 $Package.Node90!!2::GND
+.EndC
+.Connect SITE1 DUT Usage = 0b1000
+1 $Package.Node46!!1::VCORE/1
+2 $Package.Node69!!2::VIO/1
+.EndC
+.Connect C1/2 CAP_A Checked = 1
+1 $Package.Node93!!1::VCORE/2
+2 $Package.Node94!!2::GND
+.EndC
+.Connect C2/2 CAP_A Checked = 1
+1 $Package.Node95!!1::VCORE/2
+2 $Package.Node96!!2::GND
+.EndC
+.Connect C3/2 CAP_A Checked = 1
+1 $Package.Node97!!1::VCORE/2
+2 $Package.Node98!!2::GND
+.EndC
+.Connect C4/2 CAP_A Checked = 1
+1 $Package.Node99!!1::VCORE/2
+2 $Package.Node100!!2::GND
+.EndC
+.Connect C5/2 CAP_A Checked = 1
+1 $Package.Node101!!1::VCORE/2
+2 $Package.Node102!!2::GND
+.EndC
+.Connect C6/2 CAP_A Checked = 1
+1 $Package.Node103!!1::VCORE/2
+2 $Package.Node104!!2::GND
+.EndC
+.Connect C7/2 CAP_A Checked = 1
+1 $Package.Node105!!1::VCORE/2
+2 $Package.Node106!!2::GND
+.EndC
+.Connect C8/2 CAP_A Checked = 1
+1 $Package.Node107!!1::VCORE/2
+2 $Package.Node108!!2::GND
+.EndC
+.Connect C9/2 CAP_B Checked = 1
+1 $Package.Node109!!1::VCORE/2
+2 $Package.Node110!!2::GND
+.EndC
+.Connect C10/2 CAP_B Checked = 1
+1 $Package.Node111!!1::VCORE/2
+2 $Package.Node112!!2::GND
+.EndC
+.Connect C11/2 CAP_A Checked = 1
+1 $Package.Node116!!1::VIO/2
+2 $Package.Node117!!2::GND
+.EndC
+.Connect C12/2 CAP_A Checked = 1
+1 $Package.Node118!!1::VIO/2
+2 $Package.Node119!!2::GND
+.EndC
+.Connect C13/2 CAP_A Checked = 1
+1 $Package.Node120!!1::VIO/2
+2 $Package.Node121!!2::GND
+.EndC
+.Connect C14/2 CAP_A Checked = 1
+1 $Package.Node122!!1::VIO/2
+2 $Package.Node123!!2::GND
+.EndC
+.Connect C15/2 CAP_A Checked = 1
+1 $Package.Node124!!1::VIO/2
+2 $Package.Node125!!2::GND
+.EndC
+.Connect C16/2 CAP_A Checked = 1
+1 $Package.Node126!!1::VIO/2
+2 $Package.Node127!!2::GND
+.EndC
+.Connect C17/2 CAP_A Checked = 1
+1 $Package.Node128!!1::VIO/2
+2 $Package.Node129!!2::GND
+.EndC
+.Connect C18/2 CAP_A Checked = 1
+1 $Package.Node130!!1::VIO/2
+2 $Package.Node131!!2::GND
+.EndC
+.Connect C19/2 CAP_B Checked = 1
+1 $Package.Node132!!1::VIO/2
+2 $Package.Node133!!2::GND
+.EndC
+.Connect C20/2 CAP_B Usage = 0b111000 Checked = 1
+1 $Package.Node134!!1::VIO/2
+2 $Package.Node135!!2::GND
+.EndC
+.Connect SITE2 DUT Usage = 0b1000
+1 $Package.Node91!!1::VCORE/2
+2 $Package.Node114!!2::VIO/2
+.EndC
+.Connect C1/3 CAP_A Checked = 1
+1 $Package.Node138!!1::VCORE/3
+2 $Package.Node139!!2::GND
+.EndC
+.Connect C2/3 CAP_A Checked = 1
+1 $Package.Node140!!1::VCORE/3
+2 $Package.Node141!!2::GND
+.EndC
+.Connect C3/3 CAP_A Checked = 1
+1 $Package.Node142!!1::VCORE/3
+2 $Package.Node143!!2::GND
+.EndC
+.Connect C4/3 CAP_A Checked = 1
+1 $Package.Node144!!1::VCORE/3
+2 $Package.Node145!!2::GND
+.EndC
+.Connect C5/3 CAP_A Checked = 1
+1 $Package.Node146!!1::VCORE/3
+2 $Package.Node147!!2::GND
+.EndC
+.Connect C6/3 CAP_A Checked = 1
+1 $Package.Node148!!1::VCORE/3
+2 $Package.Node149!!2::GND
+.EndC
+.Connect C7/3 CAP_A Checked = 1
+1 $Package.Node150!!1::VCORE/3
+2 $Package.Node151!!2::GND
+.EndC
+.Connect C8/3 CAP_A Checked = 1
+1 $Package.Node152!!1::VCORE/3
+2 $Package.Node153!!2::GND
+.EndC
+.Connect C9/3 CAP_B Checked = 1
+1 $Package.Node154!!1::VCORE/3
+2 $Package.Node155!!2::GND
+.EndC
+.Connect C10/3 CAP_B Checked = 1
+1 $Package.Node156!!1::VCORE/3
+2 $Package.Node157!!2::GND
+.EndC
+.Connect C11/3 CAP_A Checked = 1
+1 $Package.Node161!!1::VIO/3
+2 $Package.Node162!!2::GND
+.EndC
+.Connect C12/3 CAP_A Checked = 1
+1 $Package.Node163!!1::VIO/3
+2 $Package.Node164!!2::GND
+.EndC
+.Connect C13/3 CAP_A Checked = 1
+1 $Package.Node165!!1::VIO/3
+2 $Package.Node166!!2::GND
+.EndC
+.Connect C14/3 CAP_A Checked = 1
+1 $Package.Node167!!1::VIO/3
+2 $Package.Node168!!2::GND
+.EndC
+.Connect C15/3 CAP_A Checked = 1
+1 $Package.Node169!!1::VIO/3
+2 $Package.Node170!!2::GND
+.EndC
+.Connect C16/3 CAP_A Checked = 1
+1 $Package.Node171!!1::VIO/3
+2 $Package.Node172!!2::GND
+.EndC
+.Connect C17/3 CAP_A Checked = 1
+1 $Package.Node173!!1::VIO/3
+2 $Package.Node174!!2::GND
+.EndC
+.Connect C18/3 CAP_A Checked = 1
+1 $Package.Node175!!1::VIO/3
+2 $Package.Node176!!2::GND
+.EndC
+.Connect C19/3 CAP_B Checked = 1
+1 $Package.Node177!!1::VIO/3
+2 $Package.Node178!!2::GND
+.EndC
+.Connect C20/3 CAP_B Usage = 0b111000 Checked = 1
+1 $Package.Node179!!1::VIO/3
+2 $Package.Node180!!2::GND
+.EndC
+.Connect SITE3 DUT Usage = 0b1000
+1 $Package.Node136!!1::VCORE/3
+2 $Package.Node159!!2::VIO/3
+.EndC
+.Port
+Port1_SITE0::VCORE/0 Auto GenFromCktInstance="SITE0" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node1!!1::VCORE/0
++ NegativeTerminal $Package.Node2!!3::GND
+Port9_LGA::VCORE/0 Auto GenFromCktModel="LGA"
++ PositiveTerminal $Package.Node23!!1::VCORE/0
++ NegativeTerminal $Package.Node2!!3::GND
+Port2_SITE0::VIO/0 Auto GenFromCktInstance="SITE0" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node24!!2::VIO/0
++ NegativeTerminal $Package.Node25!!4::GND
+Port3_SITE1::VCORE/1 Auto GenFromCktInstance="SITE1" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node46!!1::VCORE/1
++ NegativeTerminal $Package.Node47!!3::GND
+Port10_LGA::VCORE/1 Auto GenFromCktModel="LGA"
++ PositiveTerminal $Package.Node68!!1::VCORE/1
++ NegativeTerminal $Package.Node47!!3::GND
+Port4_SITE1::VIO/1 Auto GenFromCktInstance="SITE1" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node69!!2::VIO/1
++ NegativeTerminal $Package.Node70!!4::GND
+Port5_SITE2::VCORE/2 Auto GenFromCktInstance="SITE2" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node91!!1::VCORE/2
++ NegativeTerminal $Package.Node92!!3::GND
+Port11_LGA::VCORE/2 Auto GenFromCktModel="LGA"
++ PositiveTerminal $Package.Node113!!1::VCORE/2
++ NegativeTerminal $Package.Node92!!3::GND
+Port6_SITE2::VIO/2 Auto GenFromCktInstance="SITE2" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node114!!2::VIO/2
++ NegativeTerminal $Package.Node115!!4::GND
+Port7_SITE3::VCORE/3 Auto GenFromCktInstance="SITE3" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node136!!1::VCORE/3
++ NegativeTerminal $Package.Node137!!3::GND
+Port12_LGA::VCORE/3 Auto GenFromCktModel="LGA"
++ PositiveTerminal $Package.Node158!!1::VCORE/3
++ NegativeTerminal $Package.Node137!!3::GND
+Port8_SITE3::VIO/3 Auto GenFromCktInstance="SITE3" GenFromCktModel="DUT"
++ PositiveTerminal $Package.Node159!!2::VIO/3
++ NegativeTerminal $Package.Node160!!4::GND
+.EndPort
+.End

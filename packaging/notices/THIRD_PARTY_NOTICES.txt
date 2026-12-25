@@ -1,0 +1,31 @@
+SPD PI Adjust 0.1.0 / Windows x64
+
+Qt 6.11.0, PySide6-Essentials 6.11.0 and Shiboken6 6.11.0
+Copyright The Qt Company Ltd. and contributors.
+Used under GNU LGPL v3. See LGPL-3.0-only.txt and GPL-3.0-only.txt.
+The unmodified libraries are separate dynamically loaded files under _internal.
+Users may replace or modify those libraries, relink the application, and reverse
+engineer the application for the purpose of debugging library modifications.
+Corresponding source and build instructions, including Qt base, image formats,
+SVG and Qt for Python, are available from the following upstream releases.
+https://download.qt.io/archive/qt/6.11/6.11.0/submodules/
+https://github.com/qt/qtbase/tree/v6.11.0
+https://github.com/qt/qtsvg/tree/v6.11.0
+https://github.com/qt/qtimageformats/tree/v6.11.0
+https://github.com/qtproject/pyside-pyside-setup/tree/v6.11.0
+https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.11.0-src/
+https://doc.qt.io/qtforpython-6/gettingstarted/building_from_source/index.html
+Qt third-party licensing and attributions
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+Python 3.12.10 by the Python Software Foundation and contributors.
+See python.txt for the license and third-party notices.
+NumPy 2.4.4 includes OpenBLAS and associated runtime libraries.
+See numpy/LICENSE.txt and its accompanying notices.
+threadpoolctl 3.6.0. See threadpoolctl.txt.
+PyInstaller 6.20.0 bootloader. See pyinstaller.txt for license and exception.
+Microsoft runtime components are redistributed with the Python and Qt binaries.
+The optional GPU path uses the system NVIDIA CUDA driver. The application
+kernel is compiled from pi_adjust/inverse.cu using NVRTC at build time.
+The NVIDIA toolkit, compiler and driver are not included in the installer.
+All product names and trademarks belong to their respective owners.

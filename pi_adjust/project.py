@@ -1,0 +1,220 @@
+"""One board, a reference sweep and the current editable removal proposal."""
+
+from dataclasses import dataclass
+from html import escape
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+
+from .compute import Engine
+from .matching import choose, match_ports
+from .planner import Target, deviation, model_library, plan, sample
+from .spd import Board, parse_spd
+from .spice import format_cap
+from .touchstone import Network, read_network
+
+
+@dataclass
+class Project:
+    board: Board
+    network: Network
+    processing: str = ""
+
+    def __post_init__(self):
+        self.models, issues = model_library(self.board)
+        self.rows = match_ports(self.board, self.network)
+        self.ports = choose(self.rows)
+        self.warnings = [*self.board.warnings, *self.network.warnings, *issues]
+        self.channels = []
+        self.actual = None
+        self.measured = {}
+        if (
+            self.network.source_spd
+            and self.network.source_spd.casefold() != self.board.path.name.casefold()
+        ):
+            self.warnings.append("Touchstone에 기록된 원본 이름과 선택한 SPD 파일명이 다릅니다.")
+
+    @classmethod
+    def read(cls, spd, touchstone, engine: Engine | None = None):
+        start = perf_counter()
+        parallel = engine and engine.limit > 1 and Path(spd).stat().st_size >= 16 * 1024**2
+        if parallel:
+            future = engine.submit(parse_spd, spd)
+            try:
+                network = read_network(touchstone, engine)
+                board = future.result()
+            finally:
+                future.cancel()
+        else:
+            board = parse_spd(spd)
+            network = read_network(touchstone, engine)
+        project = cls(board, network)
+        project.processing = (
+            f"{'병렬' if parallel else '순차'} 읽기 {perf_counter() - start:.2f}초  /  "
+            + network.processing
+        )
+        return project
+
+    def calculate(self, ports, targets: tuple[Target, ...], larger, engine=None):
+        channels = plan(self.board, self.network, ports, targets, self.models, larger, engine)
+        self.ports, self.targets, self.larger, self.channels = ports, targets, larger, channels
+        self.clear_actual()
+
+    def clear_actual(self):
+        self.actual = None
+        self.measured = {}
+
+    def compare(self, network, ports):
+        lookup = {p.net: p.index for p in ports if p.dut}
+        chosen = {p.net for p in self.ports if p.dut}
+        if len(lookup) != sum(p.dut for p in ports) or not chosen <= lookup.keys():
+            raise ValueError("재해석 결과에 선택한 NET이 없거나 중복됩니다. 포트 연결을 확인하세요.")
+        hz = np.array([t.mhz * 1e6 for t in self.targets])
+        data = abs(sample(network, hz))
+        measured = {}
+        for c in self.channels:
+            values = np.array([data[lookup[r.port.net]] for r in c.rails])
+            measured[c.name] = (values, deviation(values))
+        self.actual = network, lookup
+        self.measured = measured
+
+    @property
+    def removed(self):
+        return set().union(*(ch.removed for ch in self.channels))
+
+    def issues(self):
+        problems = self.warnings.copy()
+        if self.actual:
+            problems.extend(f"재해석 · {w}" for w in self.actual[0].warnings)
+        for c in self.channels:
+            if c.reason:
+                problems.append(f"{c.name} · {c.reason}")
+            for r in c.rails:
+                if r.reason:
+                    problems.append(f"{r.port.net} · {r.reason}")
+            if c.increased_peak:
+                problems.append(f"{c.name} · 수동 변경으로 예상 최댓값 증가")
+        for t in self.targets:
+            if not np.any(self.network.hz == t.mhz * 1e6):
+                problems.append(f"{t.mhz:g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
+            if self.actual and not np.any(self.actual[0].hz == t.mhz * 1e6):
+                problems.append(f"재해석 {t.mhz:g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
+        return problems
+
+
+def _table(head, rows):
+    header = "".join(f"<th>{escape(c)}</th>" for c in head)
+    data = "".join("<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in r) + "</tr>" for r in rows)
+    return f'<table cellspacing="0" cellpadding="5" border="1"><tr>{header}</tr>{data}</table>'
+
+
+def report(project: Project):
+    board, network = project.board, project.network
+    res = [
+        """<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SPD PI Adjust · 제거 검토</title>
+    <style>body{font-family:'Malgun Gothic',sans-serif;background:#1d2025;color:#eceef1;margin:24px;font-size:11pt}
+    h1{font-size:18pt} h2{font-size:14pt;color:#99c9ff;margin-top:24px} h3{font-size:12pt}
+    table{border-collapse:collapse;font-size:10pt;color:#17191d} td{background:white} th{background:#e4edf5}
+    td,th{border:1px solid #151515;text-align:center;vertical-align:middle}
+    b{color:#ff9898} @media print{body,h2{color:black;background:white}b{color:#a00}}</style></head><body>
+    <h1>SPD PI Adjust · Decap 제거 검토</h1>""",
+        f"<p>SPD　{escape(board.path.name)}<br>원본 해석　{escape(network.path.name)}<br>",
+        f"추가 제거　{len(project.removed)}개　·　큰 용량 탐색　{'허용' if project.larger else '안 함'}</p>",
+        "<p><b>예상치는 제거 후보 비교용입니다. 같은 조건으로 PowerSI를 다시 실행해 확인하세요.</b></p>",
+        (
+            "<p>편차 = (최대 |Zii| − 평균 |Zii|) ÷ 평균 |Zii| × 100. 다른 포트 개방 조건. "
+            "내장 RLC 모델과 DUT PAD 직선거리를 사용한 등가 임피던스 변화 추정. "
+            "평면 전류와 변경 후 상호 결합은 재해석하지 않습니다.</p>"
+        ),
+    ]
+    if project.actual:
+        res.append(f"<p>사용자가 연결한 재해석 파일　{escape(project.actual[0].path.name)}</p>")
+    if project.processing:
+        res.append(f"<p>입력 처리　{escape(project.processing)}</p>")
+    res.append("<h2>01 / 채널별 편차 (%)</h2>")
+    summaries = []
+    details = []
+    changes = []
+    for ch in project.channels:
+        ref = project.measured.get(ch.name)
+        for j, t in enumerate(project.targets):
+            status = ch.reason or ("예상 충족" if ch.predicted[j] <= t.percent else "미달")
+            summaries.append(
+                [
+                    ch.name,
+                    f"{t.mhz:g}",
+                    f"{t.percent:g}",
+                    "—" if ch.reason else f"{ch.initial[j]:.3f}",
+                    "—" if ch.reason else f"{ch.predicted[j]:.3f}",
+                    f"{ref[1][j]:.3f}" if ref and not ch.reason else "—",
+                    len(ch.removed),
+                    status,
+                ]
+            )
+            if ref:
+                summaries[-1].extend(
+                    [
+                        "—" if ch.reason else f"{ch.predicted[j] - ref[1][j]:+.3f}",
+                        "보류" if ch.reason else ("충족" if ref[1][j] <= t.percent else "미달"),
+                    ]
+                )
+            for i, r in enumerate(ch.rails):
+                p = r.port
+                details.append(
+                    [
+                        p.net,
+                        p.site,
+                        f"{p.index + 1} → {project.actual[1][p.net] + 1}"
+                        if project.actual
+                        else p.index + 1,
+                        project.rows[p.index].side or "수동",
+                        f"{t.mhz:g}",
+                        f"{ch.before[i, j] * 1000:.4f}",
+                        f"{ch.after[i, j] * 1000:.4f}",
+                        f"{ref[0][i, j] * 1000:.4f}" if ref else "—",
+                        r.count,
+                        r.count - len(r.branches.keys() & ch.removed),
+                    ]
+                )
+        for r in ch.rails:
+            for c in sorted((c for c in r.caps if c.ref in ch.removed), key=lambda x: x.distance):
+                changes.append(
+                    [
+                        c.net,
+                        c.ref,
+                        c.part,
+                        format_cap(project.models[c.part].nominal),
+                        c.layer,
+                        f"{c.x:.4f}",
+                        f"{c.y:.4f}",
+                        f"{c.distance:.4f}",
+                        "추천" if c.ref in ch.suggested else "수동",
+                    ]
+                )
+    headers = ["채널", "MHz", "목표", "원본", "예상", "재해석", "제거", "예상 판정"]
+    if project.actual:
+        headers.extend(["오차 %p", "재해석 판정"])
+        res.append(
+            "<p>오차는 예상 편차에서 재해석 편차를 뺀 값입니다. 포트 번호는 원본 → 재해석 순입니다.</p>"
+        )
+    res.append(_table(headers, summaries))
+    res.append("<h2>02 / SITE별 |Zii| (mΩ) 및 장착 수량</h2>")
+    res.append(
+        _table(
+            ["NET", "SITE", "포트", "원본 방향", "MHz", "원본", "예상", "재해석", "기존", "잔여"],
+            details,
+        )
+    )
+    res.append("<h2>03 / 새 SPD에서 비활성화할 부품 · 좌표와 거리 (mm)</h2>")
+    res.append(
+        _table(["NET", "RefDes", "모델", "용량", "층", "X", "Y", "PAD 거리", "구분"], changes)
+        if changes
+        else "<p>추가 제거 없음</p>"
+    )
+    if issues := project.issues():
+        res.append(
+            "<h2>04 / 확인 사항</h2><ul>" + "".join(f"<li>{escape(t)}</li>" for t in issues) + "</ul>"
+        )
+    res.append("</body></html>")
+    return "".join(res)

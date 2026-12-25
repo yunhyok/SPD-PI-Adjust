@@ -1,0 +1,17 @@
+*.[sS][pP][dD]
+*.[sSyYzZ][0-9]*[pP]
+*.[tT][sS]
+!examples/demo.spd
+!examples/demo.s12p
+/.local/
+/.venv/
+/build/
+/dist/
+*.spec
+*.ptx
+*.log
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+/outputs/

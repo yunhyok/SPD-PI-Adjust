@@ -1,0 +1,194 @@
+import os
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import QPointF, QSettings, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from pi_adjust.app import Window
+from pi_adjust.artwork import read_artwork
+from pi_adjust.planner import Target
+from pi_adjust.project import Project, report
+from pi_adjust.spd import parse_spd
+from pi_adjust.widgets import (
+    CHECKED,
+    ROOT,
+    Conditions,
+    HtmlDialog,
+    Performance,
+    PortDialog,
+    theme,
+    tutorial,
+)
+
+
+@pytest.fixture(scope="module")
+def app():
+    q = QApplication.instance() or QApplication([])
+    theme(q)
+    return q
+
+
+@pytest.fixture
+def window(app):
+    w = Window()
+    w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    w.show()
+    p = Project.read(ROOT / "examples/demo.spd", ROOT / "examples/demo.s12p")
+    p.calculate(p.ports, w.targets, False)
+    w.show_project(p)
+    app.processEvents()
+    yield w
+    w.dirty = False
+    w.close()
+
+
+def finish_jobs(w):
+    for _ in range(3):
+        if not w.job:
+            return
+        assert w.job.wait(10_000)
+        QApplication.processEvents()
+    assert w.job is None
+
+
+def test_ports_pair_and_manual_selection(app, window, monkeypatch):
+    p = window.project
+    d = PortDialog(window, p.board, p.rows, p.ports)
+    i, j = d.order.index(0), d.order.index(8)
+    assert abs(i - j) == 1
+    assert d.grid.item(i, 0).checkState() == CHECKED
+    d.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    d.show()
+    app.processEvents()
+    rect = d.grid.visualItemRect(d.grid.item(j, 0))
+    pos = rect.center()
+    pos.setX(rect.left() + 10)
+    QTest.mouseClick(d.grid.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    assert d.grid.item(i, 0).checkState() != CHECKED
+    assert d.grid.item(j, 0).checkState() == CHECKED
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    d.accept()
+    assert d.ports[8].dut and not d.ports[0].dut
+    assert all(port.index == k for k, port in enumerate(d.ports))
+
+
+def test_async_load_with_out_of_range_target(window, monkeypatch):
+    messages = []
+    monkeypatch.setattr(window, "error", messages.append)
+    monkeypatch.setattr(QMessageBox, "warning", lambda parent, title, text: messages.append(text))
+
+    def use_default(d):
+        d.accept()
+        return d.result()
+
+    def correct_target(d):
+        d.accept()
+        assert not d.result()
+        d.entries[0][1].setValue(100)
+        return use_default(d)
+
+    monkeypatch.setattr(PortDialog, "exec", use_default)
+    monkeypatch.setattr(Conditions, "exec", correct_target)
+    window.targets = (Target(99999, 5),)
+    window.query.setText("missing")
+    old = window.project
+    window.demo()
+    finish_jobs(window)
+    assert window.job is None and window.project is not old
+    assert window.current.name == "VCORE" and window.right.isEnabled()
+    assert window.targets == (Target(100, 5),)
+    assert len(messages) == 1 and "입력 범위" in messages[0]
+
+
+def test_conditions_and_tabs(app, window):
+    w = window
+    d = Conditions(w, w.targets, False)
+    for check, f, v in d.entries[1:]:
+        check.setChecked(True)
+        assert f.isEnabled() and v.isEnabled()
+    d.accept()
+    p = w.project
+    p.calculate(p.ports, d.targets, True)
+    w.show_project(p)
+    for width, height in ((900, 600), (1366, 740)):
+        w.resize(width, height)
+        app.processEvents()
+        assert w.save_btn.isVisible() and w.save_btn.width() > 55
+        for k in (1, 2, 0):
+            w.freq.setCurrentIndex(k)
+            assert w.sweep.index == k
+            assert not w.grab().isNull()
+    w.query.setText("VIO")
+    assert w.current.name == "VIO"
+    w.query.clear()
+    w.groups.setCurrentCell(0, 0)
+    assert w.current.name == "VCORE"
+
+
+def test_engine_settings_and_actual_device_label(window, monkeypatch, tmp_path):
+    window.settings = QSettings(str(tmp_path / "test.ini"), QSettings.Format.IniFormat)
+
+    def configure(d):
+        d.workers.setValue(1)
+        d.gpu.setCurrentIndex(d.gpu.findData("cpu"))
+        d.accept()
+        return d.result()
+
+    monkeypatch.setattr(Performance, "exec", configure)
+    window.performance()
+    assert window.engine.limit == 1 and window.settings.value("gpu") == "cpu"
+    window.show_device("CUDA GPU · 51점")
+    assert "CUDA" in window.device_btn.text()
+    window.show_device("CPU 전환 사유 — CUDA 장치 없음")
+    assert "CPU 전환" in window.device_btn.text()
+    assert "장치 없음" in window.device_btn.toolTip()
+
+
+def test_map_checkboxes_export_reload(app, window, monkeypatch, tmp_path):
+    w = window
+    w.open_site(0)
+    w.show_copper(read_artwork(w.project.board.path, {"VCORE/0"}))
+    app.processEvents()
+    assert len(w.art.shapes) > 0
+    c = next(c for c, i in w.map.caps if c.ref == "C1/0")
+    pos = w.map.transform().map(QPointF(c.x, c.y))
+    assert w.map.hit(pos).ref == c.ref
+    w.map.picked.emit(c.ref)
+    assert w.caps.currentRow() == 0
+    w.caps.item(0, 0).setCheckState(Qt.CheckState.Unchecked)
+    assert c.ref not in w.project.removed and len(w.project.removed) == 9
+    w.set_channel(w.current.suggested)
+    assert c.ref in w.project.removed and len(w.project.removed) == 10
+    w.project.compare(w.project.network, w.project.ports)
+    w.refresh_sites()
+    assert not w.sites.isColumnHidden(6)
+    w.map.toggle.emit(c.ref)
+    assert not w.project.actual and w.sites.isColumnHidden(6)
+    path = tmp_path / "trial.spd"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(path), ""))
+    monkeypatch.setattr(w, "confirm", lambda *a: True)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    w.save()
+    finish_jobs(w)
+    assert w.job is None and not w.dirty
+    reopened = parse_spd(path)
+    assert sum(not c.active for c in reopened.caps) == 13
+
+
+def test_html_offline(window, tmp_path, monkeypatch):
+    page = tutorial()
+    assert page.count("data:image/png;base64,") == 5
+    assert "3.31%" in page
+    for name, html in [("help", page), ("report", report(window.project))]:
+        dlg = HtmlDialog(window, "Test", html, "guide.html")
+        assert "SPD PI ADJUST" in dlg.browser.toPlainText().upper()
+        path = Path(tmp_path) / (name + ".html")
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName", lambda *a, target=path, **k: (str(target), "")
+        )
+        dlg.save(html, "test.html")
+        assert path.read_text(encoding="utf-8") == html
