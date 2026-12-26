@@ -89,6 +89,85 @@ def test_reordered_dual_side_labels_and_conflicts(tmp_path):
     assert all("충돌" in r.basis for r in p.rows[2:])
 
 
+@pytest.fixture
+def unit_project(tmp_path):
+    spd = tmp_path / "units.spd"
+    spd.write_text(
+        """Node1!!7::U0_PWR_A X = 0mm Y = 0mm Layer = Signal$TOP
+Node2!!7::U1_PWR_A X = 1mm Y = 0mm Layer = Signal$TOP
+Node3!!8::U0_PWR_A X = 3mm Y = 4mm Layer = Signal$BOTTOM
+Node4!!1::GND X = 1mm Y = 1mm Layer = Signal$BOTTOM
+Node5!!1::U0_SIGNAL X = 1mm Y = 1mm Layer = Signal$TOP
+.Connect U0 CHIP
+7 $Package.Node1!!7::U0_PWR_A
+1 $Package.Node5!!1::U0_SIGNAL
+.EndC
+.Connect U1 CHIP
+7 $Package.Node2!!7::U1_PWR_A
+.EndC
+.Connect LGA SOCKET
+8 $Package.Node3!!8::U0_PWR_A
+.EndC
+.Connect C1 CAP
+1 $Package.Node3!!8::U0_PWR_A
+2 $Package.Node4!!1::GND
+.EndC
+.Port
+Port2_U0::U0_PWR_A GenFromCktInstance="U0" GenFromCktModel="CHIP"
++ PositiveTerminal $Package.Node1!!7::U0_PWR_A
+Port5_U1::U1_PWR_A GenFromCktInstance="U1" GenFromCktModel="CHIP"
++ PositiveTerminal $Package.Node2!!7::U1_PWR_A
+.EndPort
+""",
+        encoding="ascii",
+    )
+
+    def read(labels, n=2):
+        ts = tmp_path / f"unit.s{n}p"
+        ts.write_text(labels + "# MHz S RI R 1\n100 0.5 0" + " 0 0" * (n * n - 1), encoding="ascii")
+        return Project.read(spd, ts)
+
+    return read
+
+
+def test_sparse_unit_ids_pin_labels_and_full_matrix(unit_project):
+    generated = "! Port2_U0::U0_PWR_A\n! Port5_U1::U1_PWR_A\n"
+    labels = "! Port[1] =  U1-PWR_A\n! Port[2] = U0-PWR_A\n"
+    p = unit_project(generated + labels)
+    assert p.board.caps[0].distance == 5
+    assert set(p.board.pads) == {"U0_PWR_A", "U1_PWR_A"}
+    assert {part.ref for part in p.board.parts if part.kind == "dut"} == {"U0", "U1"}
+    assert [q.name for q in p.ports] == ["Port5_U1::U1_PWR_A", "Port2_U0::U0_PWR_A"]
+    assert [q.site for q in p.ports if q.dut] == ["1", "0"]
+    assert not p.network.warnings
+    p.calculate(p.ports, (Target(100, 5),), False)
+    (ch,) = p.channels
+    assert ch.name == "PWR_A" and ch.initial[0] == pytest.approx(50)
+    np.testing.assert_array_equal(ch.before[:, 0], [1, 3])
+    pins = unit_project(labels + "! Port 1 = U1-7   U1_PWR_A\n! Port 2 = U0-7 U0_PWR_A\n")
+    assert [q.net for q in pins.ports if q.dut] == ["U1_PWR_A", "U0_PWR_A"]
+    assert all("핀" in r.basis for r in pins.rows)
+    full = unit_project(generated + "! Port7_LGA::U0_PWR_A\n" + labels + "! Port[3] = L0-PWR_A\n", 3)
+    assert [r.side for r in full.rows] == ["DUT", "DUT", "LGA"]
+    assert [q.index for q in choose(full.rows, "LGA") if q.dut] == [2]
+    p.compare(full.network, full.ports)
+    np.testing.assert_array_equal(p.measured["PWR_A"][0], ch.before)
+
+
+def test_sparse_or_conflicting_unit_labels_never_guess(unit_project):
+    raw = "! Port2_U0::U0_PWR_A\n! Port5_U1::U1_PWR_A\n"
+    for alias in ("", "L1-PWR_A", "U0-PWR_A", "U1-PWR_B"):
+        p = unit_project(raw + f"! Port[1] = U0-PWR_A\n! Port[2] = {alias}\n")
+        assert p.network.warnings and not any(q.dut for q in p.ports)
+    p = unit_project("! Port 1 = U1-8 U1_PWR_A\n! Port 2 = U0-7 U0_PWR_A\n! Port[2] = L0-PWR_A\n")
+    assert not any(q.dut for q in p.ports)
+    assert "충돌" in p.rows[1].basis
+    path = p.board.path
+    path.write_text(path.read_text().replace('Instance="U0"', 'Instance="U1"'))
+    p = unit_project(raw + "! Port[1] = U0-PWR_A\n! Port[2] = U1-PWR_A\n")
+    assert not p.ports[0].dut and p.ports[1].dut
+
+
 def test_manual_ports_and_missing_site(project):
     ports = list(project.ports)
     ports[0] = replace(ports[0], dut=False)
@@ -212,6 +291,18 @@ def test_distributed_bank_uses_frequency_specific_reference(project):
     assert abs(r.tail[0, 0]) < abs(r.tail[0, 1])
 
 
+def test_gap_to_main_bank_includes_other_models_but_not_far_outlier(project):
+    rail = _rail(project, 0, 1j, 0.1j, 5)
+    near, *others = rail.caps
+    bank = tuple(replace(c, distance=10 + c.distance) for c in others)
+    isolated = replace(near, part="CAP_B")
+    split = replace(rail, caps=(isolated, *bank))
+    assert split.spread == 2
+    assert abs(split.estimate({near.ref})) > abs(split.estimate({bank[-1].ref}))
+    assert replace(rail, caps=(*bank, replace(isolated, distance=30))).spread == 0
+    assert replace(rail, caps=(replace(isolated, distance=4.2), *bank)).spread == pytest.approx(1)
+
+
 def _rail(project, index, original, impedance, count=2):
     template = project.channels[0].rails[0].caps[0]
     caps = tuple(replace(template, ref=f"C{i}/{index}", distance=i / count) for i in range(count))
@@ -322,6 +413,15 @@ def test_report_distinguishes_unselected_net_from_disabled_parts(project):
     assert p.unselected_count == 10
     assert any("VCORE/0" in w and "미선택" in w for w in p.issues())
     assert "미선택 NET 소속 10개" in report(p)
+
+
+def test_missing_dut_nets_exclude_unselected_spd_nets(project):
+    board = replace(project.board, unselected=frozenset({"VIO/0"}))
+    subset = tuple(q for q in project.network.ports if q.net.startswith("VCORE/"))
+    p = Project(board, replace(project.network, ports=subset))
+    p.calculate(p.ports, project.targets, False)
+    assert p.missing_net_count == 3
+    assert "DUT NET 중 3개" in report(p)
 
 
 def test_larger_allowed_only_when_small_fails(project):

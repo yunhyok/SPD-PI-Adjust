@@ -1,5 +1,7 @@
 import os
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -7,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QMimeData, QPointF, QSettings, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QToolTip
 
 from pi_adjust.app import AMBER, GREEN, Window
 from pi_adjust.artwork import read_artwork
@@ -89,6 +91,28 @@ def test_net_edit_fills_channel_and_site(window):
     d.grid.item(row, 5).setText("7")
     d.grid.item(row, 3).setText("PLAIN")
     assert [d.grid.item(row, j).text() for j in (4, 5)] == ["VIO", "7"]
+    d.grid.item(row, 3).setText("U12_IO_A")
+    assert [d.grid.item(row, j).text() for j in (4, 5)] == ["IO_A", "12"]
+
+
+def test_partial_sweep_only_displays_complete_channels(window):
+    p = window.project
+    subset = tuple(q for q in p.ports if q.dut and q.channel == "VIO")
+    p.compare(p.network, subset)
+    window.refresh_total()
+    window.refresh_sites()
+    assert "재해석 1/2채널" in window.notes.text()
+    assert "재해석 미포함" in window.result.text()
+    assert window.sweep.actual is None and window.sites.isColumnHidden(6)
+    window.groups.setCurrentCell(1, 0)
+    assert window.sweep.actual and not window.sites.isColumnHidden(6)
+    assert "미포함" not in window.result.text()
+    assert "전체 2개 중 1개 채널만 재해석 비교" in report(p)
+    with pytest.raises(ValueError, match="SITE"):
+        p.compare(p.network, subset + (p.ports[0],))
+    assert set(p.measured) == {"VIO"}
+    with pytest.raises(ValueError, match="중복"):
+        p.compare(p.network, subset * 2)
 
 
 def test_dotted_names_keep_every_part_and_two_spd_drop(window, monkeypatch, tmp_path):
@@ -248,6 +272,8 @@ def test_engine_settings_and_actual_device_label(window, monkeypatch, tmp_path):
     assert window.engine.limit == 1 and window.settings.value("gpu") == "cpu"
     window.show_device("CUDA GPU · 51점")
     assert "CUDA" in window.device_btn.text()
+    window.show_device("CUDA GPU · 50점  /  1점 CPU 재계산")
+    assert "CUDA + CPU" in window.device_btn.text()
     window.show_device("CPU 전환 사유 — CUDA 장치 없음")
     assert "CPU 전환" in window.device_btn.text()
     assert "장치 없음" in window.device_btn.toolTip()
@@ -298,6 +324,21 @@ def test_map_checkboxes_export_reload(app, window, monkeypatch, tmp_path):
     assert w.job is None and not w.dirty
     reopened = parse_spd(path)
     assert sum(not c.active for c in reopened.caps) == 13
+
+
+def test_large_sweep_tooltip_follows_selected_site(window, monkeypatch):
+    plot = window.sweep
+    first = window.current.rails[0]
+    rails = tuple(replace(first, port=replace(first.port, site=str(i))) for i in range(32))
+    plot.set_data(window.project.network, replace(window.current, rails=rails), window.targets)
+    notes = []
+    monkeypatch.setattr(QToolTip, "showText", lambda pos, text, widget: notes.append(text))
+    for plot.selected in (-1, 12):
+        assert not plot.grab().isNull()
+        center = plot.scale_info[0].center
+        plot.mouseMoveEvent(SimpleNamespace(position=center, globalPosition=center))
+    assert notes[0].count("SITE ") == 32 and len(notes[0].splitlines()) == 17
+    assert notes[1].count("SITE ") == 1 and "SITE 12 " in notes[1]
 
 
 def test_full_sweep_toggle_and_board_faces(app, window):

@@ -36,6 +36,7 @@ class Terminal:
     name: str
     net: str
     side: str
+    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +72,7 @@ _NODE = re.compile(rb"(?m)^(Node[^ \t\r\n:]+)(?:::(\S+))?[ \t]+X[ \t]*=", re.IGN
 _PIN = re.compile(rb"(?m)^[ \t]*(?![+*.])([^ \t\r\n]+)[ \t]+(\$?[^ \t\r\n]+)[ \t]*\r?$")
 _GROUND = re.compile(r"^(?:[ADP]?GND|VSS|GROUND)(?:$|[_/\d])", re.IGNORECASE)
 _CAP = re.compile(r"^C\d|^(?:CAP|CAPACITOR)(?:$|[_\d-])", re.IGNORECASE)
+_GENERATOR = re.compile(rb'\bGenFromCkt(Model|Instance)[ \t]*=[ \t]*(?:"([^"]*)"|(\S+))', re.IGNORECASE)
 _ATTR = re.compile(
     rb""""(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|(?P<quote>["'])|(?<!\S)Usage[ \t]*=[ \t]*(?P<value>\S+)""",
     re.IGNORECASE,
@@ -188,10 +190,7 @@ def _coordinates(line: bytes) -> tuple[float, float, str] | None:
 
 
 def _terminal_side(header: bytes, positives: set[bytes], dut: set[bytes], lga: set[bytes]) -> str:
-    attributes = re.findall(
-        rb'\bGenFromCkt(?:Model|Instance)[ \t]*=[ \t]*(?:"([^"]*)"|(\S+))', header, re.IGNORECASE
-    )
-    labels = [a or b for a, b in attributes]
+    labels = [a or b for _, a, b in _GENERATOR.findall(header)]
     sides = {
         "LGA" if b"LGA" in label.upper() else "DUT"
         for label in labels
@@ -225,6 +224,7 @@ def parse_spd(path: Path) -> Board:
     expected_nets: dict[bytes, set[str]] = defaultdict(set)
     port_records: list[tuple[bytes, set[bytes]]] = []
     connects: list[tuple[str, str, str, tuple[bytes, ...]]] = []
+    units = {}
     pin_nodes: set[bytes] = set()
     located: dict[bytes, tuple[str, float, float, str, str, float]] = {}
     with path.open("rb") as source:
@@ -237,7 +237,7 @@ def parse_spd(path: Path) -> Board:
             unselected = frozenset(
                 _text(net)
                 for _, body, _ in _blocks(data, b"NetList", b"EndNetList")
-                for net in re.findall(rb"(?im)^[ \t]*([^\s:]+)::Unselected(?=\s|$)", body)
+                for net in re.findall(rb"(?im)^[ \t]*([^\s:]+)::Unselected(?=\|\||\s|$)", body)
             )
             for header, body, stop in _blocks(data, b"PartialCkt", b"EndPartialCkt"):
                 fields = header[1].split()
@@ -263,9 +263,11 @@ def parse_spd(path: Path) -> Board:
                 is_cap = _CAP.match(ref) or _CAP.match(part)
                 is_lga = not is_dut and ("LGA" in ref.upper() or "LGA" in part.upper())
                 kind = "cap" if is_cap else "dut" if is_dut else "lga" if is_lga else "part"
+                if kind in ("part", "dut") and re.fullmatch(r"U\d+", ref):
+                    units[ref] = (len(connects), {key: _text(pin) for pin, key in pins})
                 connects.append((ref, part, kind, tuple(key for _, key in pins)))
                 pin_nodes.update(key for _, key in pins)
-                if is_dut or is_cap:
+                if is_dut or is_cap or ref in units:
                     for pin in _PIN.finditer(body):
                         if b"::" in pin[2]:
                             expected_nets[_node_key(pin[2])].add(_text(pin[2].split(b"::", 1)[1]))
@@ -341,11 +343,33 @@ def parse_spd(path: Path) -> Board:
                         notices["연결과 물리 노드의 NET이 일치하지 않음"] += 1
                         continue
                     nodes[key] = (net, *xyz)
+            # A U designator alone may be any IC. Confirm its port against the actual pins.
+            pin_aliases = {}
+            for header, positives in port_records:
+                name = _text(header.split(None, 1)[0])
+                unit = re.fullmatch(r"Port\d+_(U\d+)::(\1_.+)", name)
+                if not unit or unit[1] not in units or not positives:
+                    continue
+                index, pins = units[unit[1]]
+                ref, part, _, keys = connects[index]
+                fields = {k.lower(): _text(a or b) for k, a, b in _GENERATOR.findall(header)}
+                if (
+                    fields.get(b"instance") == ref
+                    and fields.get(b"model", part) == part
+                    and positives <= pins.keys()
+                    and all(k in nodes and nodes[k][0] == unit[2] for k in positives)
+                    and not positives & lga_nodes
+                ):
+                    connects[index] = (ref, part, "dut", keys)
+                    dut_nodes.update(positives)
+                    pin_aliases[name] = tuple(f"{ref}-{pins[k]} {unit[2]}" for k in sorted(positives))
             try:
                 parts, layout_notes = read_parts(data, connects, located)
             except Exception as error:  # noqa: BLE001 - the drawing aid must never block the analysis
                 parts = ()
-                layout_notes = (f"주변 부품 정보를 읽지 못해 표시하지 않습니다 ({type(error).__name__}).",)
+                layout_notes = (
+                    f"주변 부품 정보를 읽지 못해 표시하지 않습니다 ({type(error).__name__}).",
+                )
             if (
                 hashlib.sha256(data).digest() != digest
                 or _signature(os.fstat(source.fileno())) != signature
@@ -401,9 +425,8 @@ def parse_spd(path: Path) -> Board:
         seen_ports.add(name)
         nets = {nodes[key][0] for key in positives if key in nodes}
         if positives and positives <= nodes.keys() and len(nets) == 1:
-            terminals.append(
-                Terminal(name, next(iter(nets)), _terminal_side(header, positives, dut_nodes, lga_nodes))
-            )
+            side = _terminal_side(header, positives, dut_nodes, lga_nodes)
+            terminals.append(Terminal(name, next(iter(nets)), side, pin_aliases.get(name, ())))
         else:
             notices["양극 노드의 단일 NET을 확인할 수 없는 포트 제외"] += 1
     warnings = tuple(f"{message}: {count}개" for message, count in notices.items())

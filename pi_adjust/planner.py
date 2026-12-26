@@ -122,9 +122,13 @@ class Rail:
         d = [c.distance for c in ordered if c.part == common]
         # A compact bank is nearly parallel. An extended bank shares a series path.
         self.spread = float(np.clip((np.median(d) - min(d) - 2) / 2, 0, 1))
+        self.pos = np.array([c.distance for c in ordered])
+        # A lone near cap can have a different model. Use the inner half so a
+        # distant outlier cannot inflate the path. Empirical ramp over 4–8 mm.
+        gap = np.diff(self.pos[: self.count // 2 + 1]).max(initial=0)
+        self.spread = max(self.spread, min(2, (gap - 4) / 2))
         self.order = {c.ref: i for i, c in enumerate(ordered)}
         self.step = self.spread * (0.00064 * np.sqrt(self.hz / 1e8) + 2j * np.pi * self.hz * 4e-12)
-        self.pos = np.array([c.distance for c in ordered])
         self.admittance = np.array([self.branches[c.ref] for c in ordered])
         self.tail = np.empty_like(self.admittance)
         self._reduce()

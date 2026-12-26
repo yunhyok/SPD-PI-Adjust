@@ -559,6 +559,8 @@ class Window(QMainWindow):
 
     def show_device(self, text):
         device = "CPU 전환" if "CPU 전환" in text else ("CUDA" if "CUDA" in text else "CPU")
+        if device == "CUDA" and "CPU 재계산" in text:
+            device = "CUDA + CPU"
         self.device_btn.setText(f"연산  ·  {device}…")
         self.device_btn.setToolTip(text.replace("  /  ", "\n"))
 
@@ -620,8 +622,10 @@ class Window(QMainWindow):
         self.detail.setCurrentIndex(0)
         self.refresh_total()
         excluded = (
-            f" (미선택 NET {project.unselected_count:,}개 포함)" if project.unselected_count else ""
+            f" (미선택 NET 소속 {project.unselected_count:,}개)" if project.unselected_count else ""
         )
+        if missing := project.missing_net_count:
+            excluded += f"  ·  Touchstone 미연결 DUT NET {missing}개"
         self.statusBar().showMessage(
             f"{len(project.network.hz):,}개 주파수  ·  Decap {len(project.board.caps):,}개{excluded}  ·  "
             f"목표 {self.target_text()}  ·  {'큰 용량 허용' if self.larger else '최소 용량 우선'}"
@@ -666,7 +670,7 @@ class Window(QMainWindow):
         status = f"확인 필요 {pending}개" if pending else "예상 충족"
         comparison = p.comparison_warnings
         note = (
-            f"재해석 판정 변경 {len(comparison)}건  ·  보고서 확인"
+            f"재해석 {len(p.measured)}/{len(p.channels)}채널  ·  판정 변경 {len(comparison)}건"
             if p.actual
             else "예상치는 PowerSI 재해석으로 확인하세요."
         )
@@ -729,13 +733,17 @@ class Window(QMainWindow):
         k = self.freq.currentIndex()
         actual = self.project.measured.get(c.name)
         self.sweep.index = k
-        self.sweep.set_data(self.project.network, c, self.targets, self.project.actual)
+        self.sweep.set_data(
+            self.project.network, c, self.targets, self.project.actual if actual else None
+        )
         target = self.targets[k]
         display = target.display
         measured = ""
         if actual:
             status = "충족" if target.accepts(actual[1][k]) else "미달"
             measured = f"   재해석 {display(actual[1][k])}% {status}"
+        elif self.project.actual:
+            measured = "   재해석 미포함"
         self.result.setText(
             c.reason or f"편차  {display(c.initial[k])}%  →  {display(c.predicted[k])}%" + measured
         )

@@ -13,6 +13,10 @@ class CudaError(RuntimeError):
     pass
 
 
+class CudaValidationError(CudaError):
+    """Only the current batch needs a CPU retry."""
+
+
 class Cuda:
     """Keep the context on the thread reading the network. Destroy it after the sweep."""
 
@@ -99,5 +103,5 @@ class Cuda:
         # Check every frequency, including the diagonal used for the final Zii.
         eye_diag = np.einsum("bij,bji->bi", a, result)
         if not np.isfinite(result).all() or not np.allclose(eye_diag, 1, atol=1e-9, rtol=0):
-            raise CudaError("CUDA 역행렬 검증 실패")
+            raise CudaValidationError("CUDA 역행렬 검증 실패")
         return result

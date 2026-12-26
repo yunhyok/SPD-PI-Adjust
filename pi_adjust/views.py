@@ -70,7 +70,10 @@ class Sweep(QWidget):
         indices = [self.index] if self.focus else list(range(len(self.targets)))
         xs = [self.targets[j].mhz for j in indices]
         ys = list(self.channel.after[:, indices].flatten() * 1000)
-        for i, r in enumerate(self.channel.rails):
+        # With many overlapping traces the selected SITE must be painted last.
+        order = sorted(range(len(self.channel.rails)), key=lambda i: i == self.selected)
+        for i in order:
+            r = self.channel.rails[i]
             sweeps = [(hz, self.network.z[:, r.port.index])]
             if self.actual:
                 net, idx = self.actual
@@ -134,7 +137,7 @@ class Sweep(QWidget):
         for i, j, x, y in lines:
             color = QColor(COLORS[i % len(COLORS)])
             if self.selected not in (-1, i):
-                color.setAlpha(95)
+                color.setAlpha(50 if len(order) > len(COLORS) else 95)
             pen = QPen(color, 2.5 if i == self.selected else 1.7)
             if j:
                 pen.setStyle(Qt.PenStyle.DashLine)
@@ -143,8 +146,10 @@ class Sweep(QWidget):
             p.drawPolyline(points)
             if len(points) == 1:
                 p.drawEllipse(points[0], 2, 2)
-        for i, r in enumerate(self.channel.rails):
+        for i in order:
             color = QColor(COLORS[i % len(COLORS)])
+            if len(order) > len(COLORS) and self.selected not in (-1, i):
+                color.setAlpha(65)
             p.setPen(QPen(color, 2))
             p.setBrush(QColor(BG))
             for j in indices:
@@ -179,9 +184,15 @@ class Sweep(QWidget):
         freq = 1e6 * 10 ** (xmin + (event.position().x() - area.left()) * (xmax - xmin) / area.width())
         k = np.argmin(abs(self.network.hz - freq))
         lines = [f"{self.network.hz[k] / 1e6:.6g} MHz"]
-        for rail in self.channel.rails:
+        rails = self.channel.rails
+        if len(rails) > len(COLORS) and 0 <= self.selected < len(rails):
+            rails = [rails[self.selected]]
+        values = []
+        for rail in rails:
             v = abs(self.network.z[k, rail.port.index]) * 1000
-            lines.append(f"SITE {rail.port.site}   {v:.4f} mΩ")
+            values.append(f"SITE {rail.port.site}   {v:.4f} mΩ")
+        columns = 2 if len(values) > 16 else 1
+        lines.extend("    │    ".join(values[i : i + columns]) for i in range(0, len(values), columns))
         QToolTip.showText(event.globalPosition().toPoint(), "\n".join(lines), self)
 
 
@@ -426,7 +437,11 @@ class LayoutView(QWidget):
             if part.kind == "cap" or not self.shows(part.side):
                 continue
             r = tf.mapRect(box)
-            if r.width() < metrics.horizontalAdvance(part.ref) + 4 or r.height() < 12 or not r.intersects(view):
+            if (
+                r.width() < metrics.horizontalAdvance(part.ref) + 4
+                or r.height() < 12
+                or not r.intersects(view)
+            ):
                 continue
             p.drawText(QPointF(max(r.left(), 4) + 1, max(r.top() - 4, metrics.ascent() + 2)), part.ref)
 
@@ -532,7 +547,8 @@ class LayoutView(QWidget):
         if self.side:
             p.setPen(QColor("#cad3de"))
             p.drawText(
-                QPointF(12, 20), self.side.upper() + ("  ·  아래에서 본 모습(좌우 반전)" if self.mirror else "")
+                QPointF(12, 20),
+                self.side.upper() + ("  ·  아래에서 본 모습(좌우 반전)" if self.mirror else ""),
             )
             if not pads and not caps and not any(self.shows(part.side) for _, part in self.boxes):
                 p.drawText(self.rect(), CENTER, "이 면에 표시할 부품·패드 좌표가 없습니다.")

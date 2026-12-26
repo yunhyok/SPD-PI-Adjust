@@ -22,22 +22,26 @@ def net_names(board: Board):
 
 def match_ports(board: Board, network: Network) -> tuple[Match, ...]:
     nets = net_names(board)
-    terminals = {t.name: t for t in board.terminals}
+    terminals = {name: t for t in board.terminals for name in (t.name, *t.aliases)}
     rows = []
     for p in network.ports:
         # PowerSI may supply both a generated port name and a numbered label.
         labels = [p, *(_port(p.index, name) for name in p.aliases)]
         candidates, directions, sites = set(), set(), set()
-        matched = unresolved = False
+        matched = ""
+        unresolved = False
         for label in labels:
-            terminal = terminals.get(label.name)
+            pin = re.fullmatch(r"(U\d+-\S+)\s+(U\d+_\S+)", label.name)
+            terminal = terminals.get(" ".join(pin.groups()) if pin else label.name)
             if terminal:
-                matched = True
+                matched = "SPD 부품 핀·NET 일치" if pin else "SPD 단자명·NET 일치"
                 candidates.add(terminal.net)
                 if terminal.side:
                     directions.add(terminal.side)
                 else:
                     unresolved = True
+            elif pin:
+                unresolved = True
             net = label.net
             if not net and label.name in nets:
                 net = label.name
@@ -60,6 +64,8 @@ def match_ports(board: Board, network: Network) -> tuple[Match, ...]:
             declared = re.search(r"(?:^|[\W_])SITE[_-]?(\d+)(?:[\W_]|$)", prefix, re.IGNORECASE)
             if declared:
                 sites.add(declared[1])
+            if unit := re.fullmatch(r"Port\d+_U(\d+)", prefix):
+                sites.add(unit[1])
             if label.site:
                 sites.add(label.site)
         net = next(iter(candidates)) if len(candidates) == 1 else ""
@@ -67,7 +73,13 @@ def match_ports(board: Board, network: Network) -> tuple[Match, ...]:
         if parsed.site:
             sites.add(parsed.site)
         side = next(iter(directions)) if len(directions) == 1 else ""
-        if len(candidates) > 1 or len(directions) > 1:
+        alias_conflict = False
+        if side and re.fullmatch(r"U\d+_.+", net):
+            expected = ("U" if side == "DUT" else "L") + net[1:].replace("_", "-", 1)
+            alias_conflict = any(
+                re.fullmatch(r"[UL]\d+-\S+", label.name) and label.name != expected for label in labels
+            )
+        if len(candidates) > 1 or len(directions) > 1 or alias_conflict:
             side, basis = "", "단자·포트 표기 충돌"
         elif len({s.lstrip("0") or "0" for s in sites}) > 1:
             side, basis = "", "포트 SITE와 NET 번호 충돌"
@@ -76,7 +88,7 @@ def match_ports(board: Board, network: Network) -> tuple[Match, ...]:
         elif unresolved or not side:
             side, basis = "", "NET 일치 · 방향 확인 필요"
         elif matched:
-            basis = "SPD 단자명·NET 일치"
+            basis = matched
         else:
             basis = "포트 방향·SPD NET 일치"
         port = replace(

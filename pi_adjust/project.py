@@ -70,17 +70,30 @@ class Project:
 
     def compare(self, network, ports):
         lookup = {p.net: p.index for p in ports if p.dut}
-        chosen = {p.net for p in self.ports if p.dut}
-        if len(lookup) != sum(p.dut for p in ports) or not chosen <= lookup.keys():
-            raise ValueError("재해석 결과에 선택한 NET이 없거나 중복됩니다. 포트 연결을 확인하세요.")
+        if len(lookup) != sum(p.dut for p in ports):
+            raise ValueError("재해석 결과에 중복된 NET이 있습니다. 포트 연결을 확인하세요.")
         hz = np.array([t.mhz * 1e6 for t in self.targets])
         data = abs(sample(network, hz))
         measured = {}
         for c in self.channels:
-            values = np.array([data[lookup[r.port.net]] for r in c.rails])
+            indices = [lookup[r.port.net] for r in c.rails if r.port.net in lookup]
+            if not indices:
+                continue
+            if len(indices) != len(c.rails):
+                raise ValueError(
+                    f"{c.name} 재해석에 일부 SITE가 누락되었습니다. 포트 연결을 확인하세요."
+                )
+            values = data[indices]
             measured[c.name] = (values, deviation(values))
+        if not measured:
+            raise ValueError("재해석 결과에 원본과 일치하는 채널이 없습니다. 포트 연결을 확인하세요.")
         self.actual = network, lookup
         self.measured = measured
+
+    @property
+    def missing_net_count(self):
+        expected = {t.net for t in self.board.terminals if t.side == "DUT"}
+        return len(expected - self.board.unselected - {p.net for p in self.ports})
 
     @property
     def removed(self):
@@ -108,8 +121,13 @@ class Project:
 
     def issues(self):
         problems = self.warnings + self.comparison_warnings + self.removal_warnings
+        if missing := self.missing_net_count:
+            problems.append(f"SPD의 선택된 DUT NET 중 {missing}개가 Touchstone에 연결되지 않았습니다.")
         if self.actual:
             problems.extend(f"재해석 · {w}" for w in self.actual[0].warnings)
+            skipped = [c.name for c in self.channels if c.name not in self.measured]
+            if skipped:
+                problems.append("재해석 비교에서 제외된 채널 · " + ", ".join(skipped))
         for c in self.channels:
             if c.reason:
                 problems.append(f"{c.name} · {c.reason}")
@@ -166,6 +184,11 @@ def report(project: Project):
         )
     if project.actual:
         res.append(f"<p>사용자가 연결한 재해석 파일　{escape(project.actual[0].path.name)}</p>")
+        if len(project.measured) < len(project.channels):
+            res.append(
+                f"<p><b>전체 {len(project.channels)}개 중 {len(project.measured)}개 채널만 재해석 비교. "
+                "미포함 채널은 판정에서 제외합니다.</b></p>"
+            )
     if project.processing:
         res.append(f"<p>입력 처리　{escape(project.processing)}</p>")
     if any(t.minimize for t in project.targets):
@@ -211,15 +234,15 @@ def report(project: Project):
                         "보류" if ch.reason else ("충족" if t.accepts(ref[1][j]) else "미달"),
                     ]
                 )
+            elif project.actual:
+                summaries[-1].extend(["—", "미포함"])
             for i, r in enumerate(ch.rails):
                 p = r.port
                 details.append(
                     [
                         p.net,
                         p.site,
-                        f"{p.index + 1} → {project.actual[1][p.net] + 1}"
-                        if project.actual
-                        else p.index + 1,
+                        f"{p.index + 1} → {project.actual[1][p.net] + 1}" if ref else p.index + 1,
                         project.rows[p.index].side or "수동",
                         f"{t.mhz:g}",
                         f"{ch.before[i, j] * 1000:.4f}",

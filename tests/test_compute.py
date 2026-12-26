@@ -5,7 +5,7 @@ import pytest
 
 from pi_adjust import touchstone
 from pi_adjust.compute import MAX_WORKERS, Engine, Inverter
-from pi_adjust.cuda import Cuda, CudaError
+from pi_adjust.cuda import Cuda, CudaError, CudaValidationError
 from pi_adjust.planner import Target
 from pi_adjust.project import Project
 
@@ -39,6 +39,39 @@ def test_cuda_failure_uses_cpu_and_gives_reason(monkeypatch):
         assert "CPU 전환" in backend.summary() and "no device" in backend.summary()
         with pytest.raises(np.linalg.LinAlgError):
             backend.inverse(a * 0)
+
+
+def test_cuda_numerical_retry_is_local_to_batch(monkeypatch):
+    def inverse(_, a):
+        if a[0, 0, 0] == 2:
+            raise CudaValidationError("bad residual")
+        return np.linalg.inv(a)
+
+    monkeypatch.setattr(Cuda, "__init__", lambda self: None)
+    monkeypatch.setattr(Cuda, "__enter__", lambda self: self)
+    monkeypatch.setattr(Cuda, "close", lambda self: None)
+    monkeypatch.setattr(Cuda, "inverse", inverse)
+    monkeypatch.setattr(Cuda, "name", "test", raising=False)
+    with Inverter(Engine(1, "cuda")) as backend:
+        a = np.array([np.eye(2) * 2])
+        np.testing.assert_array_equal(backend.inverse(a), np.linalg.inv(a))
+        assert "CPU 전환" in backend.summary()
+        np.testing.assert_array_equal(backend.inverse(a * 2), np.linalg.inv(a * 2))
+        assert backend.gpu_count == backend.cpu_count == 1
+        assert "1점 CPU 재계산" in backend.summary() and "CPU 전환" not in backend.summary()
+
+
+def test_large_port_sweep_flushes_final_short_batch(tmp_path):
+    ts = tmp_path / "wide.s128p"
+    row = " 0 0" * (128 * 128 - 1)
+    data = "# MHz S RI R 1\n" + "".join(f"{i}{row} {i / 100} 0\n" for i in range(35))
+    ts.write_text(data, encoding="ascii")
+    sweep = touchstone.read_network(ts, Engine(1, "auto"))
+    samples = np.arange(35) / 100
+    np.testing.assert_allclose(sweep.z[:, -1], (1 + samples) / (1 - samples))
+    ts.write_text(data + "36 0", encoding="ascii")
+    with pytest.raises(touchstone.TouchstoneError, match="개수"):
+        touchstone.read_network(ts, Engine(1, "auto"))
 
 
 @pytest.mark.skipif(MAX_WORKERS < 2, reason="needs two workers")

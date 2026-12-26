@@ -249,7 +249,7 @@ class Performance(QDialog):
         layout.addLayout(row(label("행렬 계산"), None, self.gpu))
         hint = label(
             f"이 PC의 자동 설정은 단계별 최대 {AUTO_WORKERS}개입니다. "
-            "1은 단일 CPU 작업입니다. CUDA는 최대 256포트를 지원하며 장치 오류나 검증 실패 시 CPU로 전환합니다.",
+            "1은 단일 CPU 작업입니다. CUDA는 최대 256포트를 지원하며 검증에 실패한 구간은 CPU로 재계산합니다.",
             "note",
         )
         hint.setWordWrap(True)
@@ -385,7 +385,15 @@ class PortDialog(QDialog):
         self.known = net_names(board)
         self.ports = ports
         self.order = sorted(
-            range(len(rows)), key=lambda i: (ports[i].channel, ports[i].net, rows[i].side, i)
+            range(len(rows)),
+            key=lambda i: (
+                ports[i].channel,
+                len(ports[i].site),
+                ports[i].site,
+                ports[i].net,
+                rows[i].side,
+                i,
+            ),
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 14, 14, 14)
@@ -393,7 +401,7 @@ class PortDialog(QDialog):
         layout.addWidget(label("NET마다 비교할 포트를 하나씩 선택하세요.", "title"))
         info = label(
             "같은 NET의 DUT와 LGA를 모아 표시합니다. 한쪽을 체크하면 반대쪽이 해제됩니다. "
-            "NET·채널·SITE는 더블클릭으로 수정하세요. NET 끝의 SITE 번호를 읽으면 채널과 SITE를 함께 채웁니다. "
+            "NET·채널·SITE는 더블클릭으로 수정하세요. U0_VCORE 또는 VCORE/0을 입력하면 채널과 SITE를 채웁니다. "
             "자동 선택은 수동 변경을 초기화합니다.",
             "note",
         )
@@ -469,7 +477,7 @@ class PortDialog(QDialog):
         if item.column() in (3, 4, 5):
             t.blockSignals(True)
             if item.column() == 3:
-                # A recognised SITE suffix fills both cells. They remain editable.
+                # The suggested SITE and channel remain editable.
                 parsed = _port(0, "Port::" + item.text().strip())
                 if parsed.site:
                     t.item(item.row(), 4).setText(parsed.channel)

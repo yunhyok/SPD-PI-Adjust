@@ -84,7 +84,7 @@ def _port(index: int, name: str) -> Port:
         net = name.rsplit("::", 1)[1].strip()
     else:
         candidate = name.split()[-1] if name.split() else ""
-        if re.search(r"/\d+$|(?:[_:. -](?:SITE|S)[_-]?\d+)$|\[\d+\]$", candidate, re.IGNORECASE) or (
+        if re.search(r"^U\d+_.|/\d+$|[_:. -](?:SITE|S)[_-]?\d+$|\[\d+\]$", candidate, re.IGNORECASE) or (
             len(name.split()) > 1 and re.match(r"(?:SITE[_-]?\d+|DUT|LGA)", name, re.IGNORECASE)
         ):
             net = candidate
@@ -94,7 +94,38 @@ def _port(index: int, name: str) -> Port:
     if not site and site_match:
         site = site_match[1]
     channel = net[: suffix.start()] if suffix else net
+    if not suffix and (unit := re.fullmatch(r"U(\d+)_(.+)", net, re.IGNORECASE)):
+        site, channel = unit.groups()
     return Port(index, name, net, site, channel, "LGA" not in name.upper())
+
+
+def _merge_generated(names, generated, n, notices):
+    # PowerSI keeps physical IDs when only a subset is solved. Port[i] indexes the matrix.
+    if any(i >= n for i, _ in generated):
+        by_alias = {}
+        for _, name in generated:
+            match = re.fullmatch(r"Port\d+_(U(\d+)|LGA)::U(\d+)_(\S+)", name)
+            if match and match[2] in (None, match[3]):
+                by_alias[f"{match[1][0]}{match[3]}-{match[4]}"] = name
+        matched = [
+            (i, by_alias[label]) for i, labels in names.items() for label in labels if label in by_alias
+        ]
+        if (
+            len({i for i, _ in generated}) != n
+            or len(generated) != n
+            or len(matched) != n
+            or {i for i, _ in matched} != set(range(n))
+            or len({name for _, name in matched}) != n
+        ):
+            notices.append(
+                "범위 밖 물리 포트 번호와 행렬 별칭을 대조할 수 없어 물리 포트 주석을 제외했습니다."
+            )
+            return
+        generated = matched
+    for index, name in reversed(generated):
+        labels = names.setdefault(index, [])
+        if name not in labels:
+            labels.insert(0, name)
 
 
 def read_network(path: Path, engine: Engine | None = None) -> Network:
@@ -111,10 +142,12 @@ def read_network(path: Path, engine: Engine | None = None) -> Network:
     references: list[float] | None = None
     declared_count = None
     names: dict[int, list[str]] = {}
+    generated_ports = []
     source_spd = None
     notices: list[str] = []
     numeric_lines: list[str] = []
     numeric_size = 0
+    chunks = []
     remainder = np.empty(0, dtype=np.float64)
     frequencies, impedances = [], []
     data_started = False
@@ -148,11 +181,19 @@ def read_network(path: Path, engine: Engine | None = None) -> Network:
         numeric_size = 0
         consume(values)
 
-    def consume(values) -> None:
+    def consume(values=None) -> None:
         nonlocal remainder, data_started
         if n < 1:
             raise error("포트 수를 확인할 수 없습니다. .sNp 확장자 또는 [Number of Ports]가 필요합니다.")
         data_started = True
+        # A 256-port text block may contain only four frequencies. Fill a GPU batch.
+        if values is not None and 128 <= n <= 256 and backend.engine.gpu != "cpu" and frequencies:
+            chunks.append(values)
+            if sum(chunk.nbytes for chunk in chunks) < 24 * 1024**2:
+                return
+        if chunks:
+            values = np.concatenate(chunks)
+            chunks.clear()
         if remainder.size:
             values = np.concatenate((remainder, values))
         pairs = n * n if matrix == "FULL" else n * (n + 1) // 2
@@ -235,9 +276,10 @@ def read_network(path: Path, engine: Engine | None = None) -> Network:
                         name = named[2] or ("Port" + named[1] + named[3])
                         if index < 0:
                             raise error("포트 번호는 1부터 시작해야 합니다.")
-                        labels = names.setdefault(index, [])
-                        if name.strip() not in labels:
-                            labels.append(name.strip())
+                        if named[3]:
+                            generated_ports.append((index, name))
+                        elif name not in names.setdefault(index, []):
+                            names[index].append(name)
                 body = body.strip()
                 if not body:
                     continue
@@ -346,6 +388,8 @@ def read_network(path: Path, engine: Engine | None = None) -> Network:
                 if numeric_size >= 2 * 1024 * 1024:
                     flush()
             flush()
+            if chunks:
+                consume()
         final = path.stat()
         if (original.st_ino, original.st_size, original.st_mtime_ns) != (
             final.st_ino,
@@ -362,6 +406,7 @@ def read_network(path: Path, engine: Engine | None = None) -> Network:
     hz, z = np.concatenate(frequencies), np.concatenate(impedances)
     if declared_count is not None and hz.size != declared_count:
         raise error("실제 주파수 개수가 [Number of Frequencies]와 다릅니다.")
+    _merge_generated(names, generated_ports, n, notices)
     if any(i >= n for i in names):
         notices.append("범위 밖 포트 번호의 주석을 제외했습니다. 포트 연결을 확인하십시오.")
     sort = np.argsort(hz, kind="stable")

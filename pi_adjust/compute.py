@@ -7,7 +7,7 @@ from contextlib import ExitStack
 
 import numpy as np
 
-from .cuda import Cuda, CudaError
+from .cuda import Cuda, CudaError, CudaValidationError
 
 MAX_WORKERS = max(1, min(61, os.cpu_count() or 1))
 AUTO_WORKERS = min(MAX_WORKERS, max(1, (os.cpu_count() or 1) - 1))
@@ -41,6 +41,7 @@ class Inverter(ExitStack):
         self.engine = engine or Engine(1, "cpu")
         self.device = self.pool = None
         self.reason = ""
+        self.retried = 0
         self.threads = 0
         self.gpu_count = 0
         self.cpu_count = 0
@@ -56,13 +57,16 @@ class Inverter(ExitStack):
                     self.device = self.enter_context(Cuda())
                 result = self.device.inverse(a)
                 if np.max(np.abs(result)) > 1e10:
-                    raise CudaError("극단적인 역행렬 값")
+                    raise CudaValidationError("극단적인 역행렬 값")
                 self.gpu_count += len(a)
                 return result
+            except CudaValidationError:
+                self.retried += len(a)
             except (CudaError, OSError) as exc:
                 self.reason = str(exc)
         self.cpu_count += len(a)
-        workers = min(self.engine.limit, len(a) // 4) if n >= 16 else 1
+        per_worker = 1 if n >= 128 else 4
+        workers = min(self.engine.limit, len(a) // per_worker) if n >= 16 else 1
         self.threads = max(self.threads, workers, 1)
         if workers <= 1:
             return np.linalg.inv(a)
@@ -77,8 +81,12 @@ class Inverter(ExitStack):
             pieces.append(f"CUDA {self.device.name} · {self.gpu_count}점")
         if self.cpu_count:
             pieces.append(f"CPU {self.threads}스레드 · {self.cpu_count}점")
+        if self.retried:
+            pieces.append(f"CUDA 검증 실패 구간 {self.retried}점 CPU 재계산")
         if self.reason:
             pieces.append(f"CPU 전환 사유 — {self.reason}")
+        elif self.retried and not self.gpu_count:
+            pieces.append("전체 CPU 전환")
         elif self.engine.gpu == "auto" and not self.gpu_count:
             pieces.append("64포트 미만 자동 CPU")
         return "  /  ".join(pieces)

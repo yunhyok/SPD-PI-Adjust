@@ -1,4 +1,4 @@
-SPD PI Adjust 0.4.0 / Windows x64
+SPD PI Adjust 0.4.1 / Windows x64
 
 Qt 6.11.0, PySide6-Essentials 6.11.0 and Shiboken6 6.11.0
 Copyright The Qt Company Ltd. and contributors.

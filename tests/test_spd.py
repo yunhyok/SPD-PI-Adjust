@@ -90,11 +90,12 @@ class SPDTests(unittest.TestCase):
     def test_unselected_net_is_independent_of_component_usage(self):
         data = synthetic_spd() + (
             b".NetList\n\t::Unselected\n\tVDD/0 Color = RED\n"
-            b"\tVDD/1::Unselected Color = BLUE\n\tVDD/2::UnselectedOther\n.EndNetList\n"
+            b"\tVDD/1::Unselected Color = BLUE\n\tVDD/2::UnselectedOther\n"
+            b"\tSIG::Unselected||DropShape\n.EndNetList\n"
         )
         self.source.write_bytes(data)
         board = parse_spd(self.source)
-        self.assertEqual(board.unselected, {"VDD/1"})
+        self.assertEqual(board.unselected, {"VDD/1", "SIG"})
         self.assertTrue(next(c for c in board.caps if c.net == "VDD/1").active)
         out = self.root / "copy.spd"
         export_spd(board, {"C1"}, out)
