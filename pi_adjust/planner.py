@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from itertools import combinations, product
 
 import numpy as np
 
@@ -13,11 +14,33 @@ from .spd import Board, Cap
 from .spice import Model, parse_model
 from .touchstone import Network, Port
 
+MINIMIZE_LIMIT = 3.0
+MINIMIZE_BOUND = math.nextafter(MINIMIZE_LIMIT, 0.0)
+
 
 @dataclass(frozen=True)
 class Target:
     mhz: float
     percent: float
+
+    @property
+    def minimize(self):
+        return self.percent == 1
+
+    @property
+    def label(self):
+        return "1% 최소화 (<3%)" if self.minimize else f"≤ {self.percent:g}%"
+
+    def accepts(self, value):
+        return bool(value <= (MINIMIZE_BOUND if self.minimize else self.percent))
+
+    def display(self, value, digits=3):
+        shown = f"{value:.{digits}f}"
+        if self.minimize and self.accepts(value) and float(shown) == MINIMIZE_LIMIT:
+            return "<" + shown
+        if not self.minimize and not self.accepts(value) and float(shown) <= self.percent:
+            return f">{self.percent:g}"
+        return shown
 
 
 def deviation(values):
@@ -103,33 +126,50 @@ class Rail:
         self.step = self.spread * (0.00064 * np.sqrt(self.hz / 1e8) + 2j * np.pi * self.hz * 4e-12)
         self.pos = np.array([c.distance for c in ordered])
         self.admittance = np.array([self.branches[c.ref] for c in ordered])
-        # Cache every nearest-first cut. Arbitrary edits reuse the unchanged tail.
         self.tail = np.empty_like(self.admittance)
-        self.tail[-1] = 1 / self.admittance[-1]
-        for j in range(len(ordered) - 2, -1, -1):
-            far = self.tail[j + 1] + self.step * (self.pos[j + 1] - self.pos[j])
-            self.tail[j] = 1 / (self.admittance[j] + 1 / far)
+        self._reduce()
+        # A single shared path overstates spreading on parallel planes. A long
+        # ladder's input impedance varies approximately with sqrt(series step).
+        if self.spread:
+            ratio = 0.4 * np.abs(self.original) / np.abs(self.tail[0])
+            if np.any(ratio < 1):
+                self.step *= np.minimum(1, ratio) ** 2
+                self._reduce()
 
-    def estimate(self, removed):
+    def _reduce(self, holes=()):
+        # Cache the impedance starting at each retained position.
+        tail = self.tail.copy() if holes else self.tail
+        start = max(holes) if holes else len(tail) - 1
+        end = start + 1
+        for j in range(start, -1, -1):
+            if j in holes:
+                continue
+            y = self.admittance[j]
+            if end < len(tail):
+                y = y + 1 / (tail[end] + self.step * (self.pos[end] - self.pos[j]))
+            tail[j] = 1 / y
+            end = j
+        return tail
+
+    def estimate(self, removed, cache=None):
         if not removed:
             return self.original
         cut = {self.order[ref] for ref in removed}
-        last = max(cut)
+        first = next(i for i in range(len(self.order)) if i not in cut)
+        tail = self.tail
         with np.errstate(all="ignore"):
-            if len(cut) == last + 1:
-                z = self.tail[last + 1] + self.step * (self.pos[last + 1] - self.pos[0])
-            else:
-                end = last + 1
-                z = self.tail[end] if end < len(self.tail) else None
-                for j in range(last, -1, -1):
-                    if j in cut:
-                        continue
-                    y = self.admittance[j]
-                    if z is not None:
-                        y = y + 1 / (z + self.step * (self.pos[end] - self.pos[j]))
-                    z = 1 / y
-                    end = j
-                z = z + self.step * (self.pos[end] - self.pos[0])
+            if len(cut) != first:
+                # Trying the same distant part after each nearby removal shares one reduction.
+                holes = frozenset(i for i in cut if i > first)
+                if cache is not None and holes in cache:
+                    tail = cache[holes]
+                else:
+                    tail = self._reduce(holes)
+                    if cache is not None:
+                        if len(cache) == 12:
+                            cache.pop(next(iter(cache)))
+                        cache[holes] = tail
+            z = tail[first] + self.step * (self.pos[first] - self.pos[0])
             return self.original + (z - self.tail[0])
 
 
@@ -143,6 +183,8 @@ class Channel:
     def __post_init__(self):
         self.before = np.abs([r.original for r in self.rails])
         self.initial = deviation(self.before)
+        self.minimize = self.limits == 1
+        self.bounds = np.where(self.minimize, MINIMIZE_BOUND, self.limits)
         self.refs = {c.ref for r in self.rails for c in r.caps}
         self.eligible = {
             c.ref
@@ -157,24 +199,88 @@ class Channel:
         if not set(refs) <= self.eligible:
             raise ValueError("이 채널에서 제거할 수 없는 부품입니다.")
         after = []
+        warnings = []
         for rail in self.rails:
             selected = rail.branches.keys() & refs
             if selected and len(selected) >= len(rail.branches):
                 raise ValueError("NET마다 활성 Decap을 1개 이상 남겨야 합니다.")
+            if selected:
+                n = len(selected)
+                if n >= 20 or n * 2 >= rail.count:
+                    warnings.append(
+                        f"{rail.port.net} · 대량 제거 {n:,}/{rail.count:,}개 ({n / rail.count:.1%})"
+                    )
+                remaining = {c.part for c in rail.caps if c.active and c.ref not in selected}
+                for part in sorted({c.part for c in rail.caps if c.ref in selected} - remaining):
+                    warnings.append(f"{rail.port.net} · {part} 전량 제거 · 공진 변화 확인")
             after.append(rail.estimate(selected))
         values = np.abs(after)
         result = deviation(values)
         self.removed = frozenset(refs)
         self.after = values
         self.predicted = result
+        self.removal_warnings = warnings
 
     @property
     def met(self):
-        return not self.reason and bool(np.all(self.predicted <= self.limits))
+        return not self.reason and bool(np.all(self.predicted <= self.bounds))
+
+    @property
+    def needs_search(self):
+        return bool(self.eligible) and (not self.met or np.any(self.predicted[self.minimize] > 0))
+
+    def quality(self, dev):
+        # Meet every bound first, then minimize the worst and total 1% deviations.
+        residual = np.maximum(0, (dev - self.bounds) / np.maximum(self.bounds, 0.1))
+        soft = dev[..., self.minimize]
+        return (
+            residual.max(axis=-1),
+            residual.sum(axis=-1),
+            soft.max(axis=-1, initial=0),
+            soft.sum(axis=-1),
+        )
 
     @property
     def increased_peak(self):
         return bool(np.any(self.after.max(axis=0) > self.before.max(axis=0) * (1 + 1e-10)))
+
+
+def _joint_search(channel, lists, ceiling):
+    """Compare all feasible combinations of nearest-first cuts on small banks."""
+    choices = []
+    size = len(channel.rails)
+    for i, rail in enumerate(channel.rails):
+        queues = [q for site, _, q in lists if site == i]
+        lengths = [range(len(q) + 1) for q in queues]
+        # Budget the Cartesian product, never the number of parts removed.
+        if math.prod(map(len, lengths)) > 512:
+            return None
+        options = []
+        for prefix in product(*lengths):
+            if rail.count and sum(prefix) >= rail.count:
+                continue
+            cut = {c.ref for q, k in zip(queues, prefix) if k for c in q[-k:]}
+            value = abs(rail.estimate(cut))
+            if np.all(value <= ceiling):
+                rank = sum(j * k for j, k in enumerate(prefix))
+                options.append((cut, value, rank))
+        size *= len(options)
+        if size > 100_000:
+            return None
+        choices.append(options)
+    indices = np.array(list(product(*(range(len(opts)) for opts in choices)))).T
+    values, counts, ranks = [], [], []
+    for opts, idx in zip(choices, indices):
+        values.append(np.array([v for _, v, _ in opts])[idx])
+        counts.append(np.array([len(refs) for refs, _, _ in opts])[idx])
+        ranks.append(np.array([rank for _, _, rank in opts])[idx])
+    # A zero mean invalidates only that combination, not all the other choices.
+    valid = np.any(values, axis=0).all(axis=1)
+    dev = deviation(np.asarray(values)[:, valid])
+    broken = ((channel.initial <= channel.bounds) & (dev > channel.bounds)).any(axis=1)
+    keys = (*channel.quality(dev), np.sum(counts, axis=0)[valid], np.sum(ranks, axis=0)[valid])
+    best = np.lexsort((*reversed(keys), broken))[0]
+    return set().union(*(opts[k][0] for opts, k in zip(choices, indices[:, valid][:, best])))
 
 
 def _search(channel, models, include_larger):
@@ -186,7 +292,10 @@ def _search(channel, models, include_larger):
     peak = channel.before.max(axis=0)
     if np.any(peak <= 0):
         return set()
-    limits = channel.limits
+    ceiling = peak * (1 + 1e-10)
+    limits = channel.bounds
+    minimize = channel.minimize.any()
+    protected = channel.initial <= limits
     # Aim a little inside the requested limits, without editing passing channels.
     aim = np.where(channel.initial > limits, limits * 0.85, limits)
     scale = np.maximum(limits, 0.1)
@@ -202,34 +311,46 @@ def _search(channel, models, include_larger):
                 break
             queue = sorted(groups[size], key=lambda c: (c.distance, c.ref), reverse=True)
             lists.append((i, rank, queue))
+    if minimize or include_larger:
+        joint = _joint_search(channel, lists, ceiling)
+        if joint is not None:
+            return joint
     current = channel.before.copy()
     selected = set()
     removed = [set() for _ in channel.rails]
+    cache = [{} for _ in channel.rails]
     best = set()
 
-    def violation(d):
-        residual = np.maximum(0, (d - limits) / scale)
-        return residual.max(), residual.sum()
-
-    best_score = violation(channel.initial)
+    best_score = channel.quality(channel.initial)
     while True:
         candidates = []
+        moves = []
         for i, rank, queue in lists:
             if not queue or counts[i] <= 1:
                 continue
             rail = channel.rails[i]
             c = queue[-1]
-            value = abs(rail.estimate(removed[i] | {c.ref}))
+            value = abs(rail.estimate(removed[i] | {c.ref}, cache[i]))
             if (
                 not np.isfinite(value).all()
-                or np.any(value > peak * (1 + 1e-10))
-                or not np.any(value > current[i])
+                or np.any(value > ceiling)
+                or (not minimize and not np.any(value > current[i]))
             ):
                 continue
+            if minimize:
+                moves.append((i, queue, value))
             trial = current.copy()
             trial[i] = value
+            if not np.any(trial, axis=0).all():
+                continue
             dev = deviation(trial)
-            if np.any((channel.initial <= limits) & (dev > limits)):
+            if np.any(protected & (dev > limits)):
+                continue
+            if minimize:
+                score = channel.quality(dev)
+                if score < best_score:
+                    key = (score, rank, -counts[i], c.distance, c.ref)
+                    candidates.append((key, [(i, queue)], trial, dev))
                 continue
             excess = np.maximum(0, (dev - aim) / scale)
             shortfall = np.maximum(0, (peak - trial) / peak)
@@ -241,39 +362,51 @@ def _search(channel, models, include_larger):
                 c.distance,
                 c.ref,
             )
-            candidates.append((score, i, queue, trial, dev))
+            candidates.append((score, [(i, queue)], trial, dev))
+        if minimize and not candidates:
+            # A single SITE can break a protected goal that a joint move preserves.
+            for (i, q, a), (j, r, b) in combinations(moves, 2):
+                if i == j:
+                    continue
+                trial = current.copy()
+                trial[i], trial[j] = a, b
+                if not np.any(trial, axis=0).all():
+                    continue
+                dev = deviation(trial)
+                if np.any(protected & (dev > limits)):
+                    continue
+                score = channel.quality(dev)
+                if score < best_score:
+                    candidates.append((score, [(i, q), (j, r)], trial, dev))
         if not candidates:
             break
-        _, i, queue, current, dev = min(candidates, key=lambda v: v[0])
-        ref = queue.pop().ref
-        selected.add(ref)
-        removed[i].add(ref)
-        counts[i] -= 1
-        score = violation(dev)
-        if score < best_score or (not score[0] and np.all(dev <= aim)):
+        _, steps, current, dev = min(candidates, key=lambda v: v[0])
+        for i, queue in steps:
+            ref = queue.pop().ref
+            selected.add(ref)
+            removed[i].add(ref)
+            counts[i] -= 1
+        score = channel.quality(dev)
+        done = not any(score) if minimize else np.all(dev <= aim)
+        if score < best_score or done:
             best, best_score = selected.copy(), score
-        if np.all(dev <= aim):
+        if done:
             break
     return best
 
 
 def recommend(channel: Channel, models, allow_larger=False):
     channel.set_removed(set())
-    if channel.met or not channel.eligible:
+    if not channel.needs_search:
         channel.suggested = frozenset()
         return
     refs = _search(channel, models, False)
     channel.set_removed(refs)
-    if allow_larger and not channel.met:
+    if allow_larger and channel.needs_search:
         alternative = _search(channel, models, True)
-        previous = np.maximum(0, channel.predicted - channel.limits)
+        previous = channel.quality(channel.predicted)
         channel.set_removed(alternative)
-        improved = np.maximum(0, channel.predicted - channel.limits)
-        if (improved.max(), improved.sum(), len(alternative)) >= (
-            previous.max(),
-            previous.sum(),
-            len(refs),
-        ):
+        if (channel.quality(channel.predicted), len(alternative)) >= (previous, len(refs)):
             channel.set_removed(refs)
     channel.suggested = channel.removed
 
@@ -351,7 +484,7 @@ def plan(
         issue = "누락 SITE " + ", ".join(sorted(missing)) if missing else ""
         channel = Channel(name, tuple(rails), limits, issue)
         channels.append(channel)
-    pending = [ch for ch in channels if not ch.met and ch.eligible]
+    pending = [ch for ch in channels if ch.needs_search]
     if engine and engine.limit > 1 and engine.pool and len(pending) > 1:
         # Reuse the file reader workers. Small projects avoid the Windows spawn cost.
         jobs = [engine.submit(_suggest, ch, models, allow_larger) for ch in pending]

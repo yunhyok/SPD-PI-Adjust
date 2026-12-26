@@ -61,6 +61,7 @@ class Board:
     # Display only: every connected part with its pads and body, and what could not be drawn.
     parts: tuple[Part, ...] = field(default=(), repr=False)
     layout_notes: tuple[str, ...] = ()
+    unselected: frozenset[str] = field(default_factory=frozenset, repr=False)
 
 
 _NUMBER = rb"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
@@ -232,6 +233,12 @@ def parse_spd(path: Path) -> Board:
             raise ValueError("빈 SPD 파일입니다.")
         with mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
             digest = hashlib.sha256(data).digest()
+            # PowerSI can exclude an entire NET independently of .Connect Usage.
+            unselected = frozenset(
+                _text(net)
+                for _, body, _ in _blocks(data, b"NetList", b"EndNetList")
+                for net in re.findall(rb"(?im)^[ \t]*([^\s:]+)::Unselected(?=\s|$)", body)
+            )
             for header, body, stop in _blocks(data, b"PartialCkt", b"EndPartialCkt"):
                 fields = header[1].split()
                 if not fields:
@@ -413,6 +420,7 @@ def parse_spd(path: Path) -> Board:
         tuple(terminals),
         parts,
         layout_notes,
+        unselected,
     )
 
 

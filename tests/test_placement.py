@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QApplication
 
-import pi_adjust.spd as spd
+from pi_adjust import spd
 from pi_adjust.placement import MAX_RECORD_BYTES, surface
 from pi_adjust.spd import export_spd, parse_spd
 from pi_adjust.views import LayoutView

@@ -53,12 +53,12 @@ def test_processes_preserve_wrapped_frequencies_and_recommendations(monkeypatch,
         np.testing.assert_array_equal(baseline.network.z, parallel.network.z)
         np.testing.assert_array_equal(baseline.network.hz, parallel.network.hz)
         assert baseline.ports == parallel.ports
-        # Two failing channels exercise process-based candidate selection.
-        targets = (Target(100, 0.5), Target(53, 5))
-        baseline.calculate(baseline.ports, targets, True)
-        parallel.calculate(parallel.ports, targets, True, engine)
-        assert parallel.removed == baseline.removed
-        assert [c.suggested for c in parallel.channels] == [c.suggested for c in baseline.channels]
+        for limit in (0.5, 1):
+            targets = (Target(100, limit), Target(53, 5))
+            baseline.calculate(baseline.ports, targets, True)
+            parallel.calculate(parallel.ports, targets, True, engine)
+            assert parallel.removed == baseline.removed
+            assert [c.suggested for c in parallel.channels] == [c.suggested for c in baseline.channels]
         bad = tmp_path / "bad.s12p"
         bad.write_bytes(path.read_bytes() + b"BAD")
         with pytest.raises(touchstone.TouchstoneError):

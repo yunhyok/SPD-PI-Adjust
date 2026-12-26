@@ -3,6 +3,7 @@
 *.[tT][sS]
 !examples/demo.spd
 !examples/demo.s12p
+/PI-Review*.html
 /.local/
 /.venv/
 /build/

@@ -9,7 +9,7 @@ from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from pi_adjust.app import Window
+from pi_adjust.app import AMBER, GREEN, Window
 from pi_adjust.artwork import read_artwork
 from pi_adjust.planner import Target
 from pi_adjust.project import Project, report
@@ -171,6 +171,69 @@ def test_conditions_and_tabs(app, window):
     assert w.current.name == "VCORE"
 
 
+def test_minimize_controls_and_mixed_goals(app, window):
+    dialog = Conditions(window, window.targets, False, window.project.network.hz)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    app.processEvents()
+    mode, second, third = dialog.minimize
+    first = dialog.entries[0][2]
+    assert first.value() == 5 and not mode.isChecked()
+    assert not second.isEnabled() and not third.isEnabled()
+    first.setValue(7)
+    QTest.keyClick(mode, Qt.Key.Key_Space)
+    assert mode.isChecked() and first.value() == 1
+    mode.click()
+    assert first.value() == 7
+    dialog.entries[1][0].setChecked(True)
+    assert second.isEnabled()
+    second.setChecked(True)
+    assert dialog.entries[1][2].value() == 1
+    first.selectAll()
+    QTest.keyClicks(first, "1.000")
+    assert mode.isChecked()
+    first.setValue(5)
+    assert not mode.isChecked() and second.isChecked()
+    dialog.accept()
+    assert dialog.targets == (Target(100, 5), Target(50, 1))
+    restored = Conditions(window, dialog.targets, False)
+    assert restored.minimize[1].isChecked()
+    restored.minimize[1].click()
+    assert restored.entries[1][2].value() == 5
+
+
+def test_minimize_summary_and_strict_boundary(app, window):
+    p = window.project
+    p.calculate(p.ports, (Target(100, 1), Target(50, 5)), False)
+    window.show_project(p)
+    window.resize(900, 600)
+    app.processEvents()
+    assert "1% 최소화 (<3%)" in window.freq.currentText()
+    assert "≤ 5%" in window.target_text() and "≤ 1%" not in window.target_text()
+    assert "3% 미만" in window.notes.text()
+    ch = window.current
+    ch.predicted[0] = 2.99999
+    window.group_row(0, ch)
+    window.refresh_sites()
+    assert window.groups.item(0, 2).foreground().color().name() == GREEN
+    assert window.groups.item(0, 2).text() == "<3.00"
+    assert "<3.000%" in window.result.text()
+    ch.predicted[0] = 3.0
+    window.group_row(0, ch)
+    assert window.groups.item(0, 2).foreground().color().name() == AMBER
+    p.compare(p.network, p.ports)
+    p.measured[ch.name][1][0] = 2.99
+    window.refresh_total()
+    window.refresh_sites()
+    assert "재해석 2.990% 충족" in window.result.text()
+    assert "예상 미달 → 재해석 충족" in window.notes.toolTip()
+    p.measured[ch.name][1][0] = 3
+    window.refresh_sites()
+    assert "재해석 3.000% 미달" in window.result.text()
+    window.freq.setCurrentIndex(1)
+    assert "≤ 5%" in window.freq.currentText()
+
+
 def test_engine_settings_and_actual_device_label(window, monkeypatch, tmp_path):
     window.settings = QSettings(str(tmp_path / "test.ini"), QSettings.Format.IniFormat)
 
@@ -188,6 +251,22 @@ def test_engine_settings_and_actual_device_label(window, monkeypatch, tmp_path):
     window.show_device("CPU 전환 사유 — CUDA 장치 없음")
     assert "CPU 전환" in window.device_btn.text()
     assert "장치 없음" in window.device_btn.toolTip()
+
+
+def test_removal_warning_follows_manual_changes(window, monkeypatch, tmp_path):
+    w = window
+    ch = w.current
+    w.set_channel(set(list(ch.rails[0].branches)[:5]))
+    assert w.removal_alert.isVisible()
+    assert "대량 제거 5/10개" in w.groups.item(0, 3).toolTip()
+    assert "대량 제거 5/10개" in report(w.project)
+    messages = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(tmp_path / "test.spd"), ""))
+    monkeypatch.setattr(w, "confirm", lambda title, text: messages.append(text))
+    w.save()
+    assert "대량 제거 5/10개" in messages[0]
+    w.set_channel(set())
+    assert not w.removal_alert.isVisible() and "대량 제거" not in report(w.project)
 
 
 def test_map_checkboxes_export_reload(app, window, monkeypatch, tmp_path):
@@ -239,7 +318,12 @@ def test_full_sweep_toggle_and_board_faces(app, window):
     assert w.sweep.focus
     w.visual.setCurrentIndex(1)
     assert w.wide.isHidden() and w.face.isEnabled() and w.around.isChecked()
-    assert [w.face.itemText(i) for i in range(w.face.count())] == ["전체 면", "Top", "Bottom", "Bottom (반전)"]
+    assert [w.face.itemText(i) for i in range(w.face.count())] == [
+        "전체 면",
+        "Top",
+        "Bottom",
+        "Bottom (반전)",
+    ]
     assert w.map.context and len(w.project.board.parts) == 86
     w.face.setCurrentIndex(3)
     assert (w.map.side, w.map.mirror) == ("Bottom", True) and not w.map.grab().isNull()
@@ -262,6 +346,9 @@ def test_html_offline(window, tmp_path, monkeypatch):
     for name, html in [("help", page), ("report", report(window.project))]:
         dlg = HtmlDialog(window, "Test", html, "guide.html")
         assert "SPD PI ADJUST" in dlg.browser.toPlainText().upper()
+        if name == "report":
+            for anchor in ("summary", "sites", "changes"):
+                assert f'href="#{anchor}"' in html and f'name="{anchor}"' in html
         path = Path(tmp_path) / (name + ".html")
         monkeypatch.setattr(
             QFileDialog, "getSaveFileName", lambda *a, target=path, **k: (str(target), "")

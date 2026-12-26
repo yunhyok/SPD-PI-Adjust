@@ -85,6 +85,8 @@ def theme(app):
     QLabel[role="note"] {color:#bac6d6;font-size:9pt}
     QLabel[role="accent"] {color:#93c6ff;font-weight:600}
     QLabel[role="warn"] {color:#ffbe76}
+    QCheckBox::indicator:unchecked:enabled {background:#1d2025;border:1px solid #8494a8;border-radius:3px}
+    QCheckBox::indicator:unchecked:focus {border:1px solid #8fc1ff}
     QPushButton,QComboBox,QLineEdit,QDoubleSpinBox,QSpinBox {border:1px solid #58606d;
         border-radius:4px;min-height:22px;padding:4px 9px}
     QComboBox {padding-right:22px}
@@ -281,8 +283,9 @@ class Conditions(QDialog):
             layout.addWidget(label(f"입력 범위   {hz[0] / 1e6:g} ~ {hz[-1] / 1e6:g} MHz", "accent"))
         grid = QGridLayout()
         grid.addWidget(label("주파수 (MHz)"), 0, 1)
-        grid.addWidget(label("편차 상한 (%)"), 0, 2)
+        grid.addWidget(label("목표 편차 (%)"), 0, 2)
         self.entries = []
+        self.minimize = []
         for i in range(3):
             on = QCheckBox(f"목표 {i + 1}")
             on.setChecked(i < len(targets))
@@ -297,18 +300,47 @@ class Conditions(QDialog):
                 w.setRange(0 if j else 0.0001, 999999 if not j else 10000)
                 w.setValue(v)
                 w.setEnabled(on.isChecked())
-                w.setAccessibleName(f"목표 {i + 1} " + ("편차 상한 %" if j else "주파수 MHz"))
+                w.setAccessibleName(f"목표 {i + 1} " + ("목표 편차 %" if j else "주파수 MHz"))
                 on.toggled.connect(w.setEnabled)
                 grid.addWidget(w, i + 1, j + 1)
                 values.append(w)
             self.entries.append((on, *values))
+            mode = self.minimize_box(on, values[1])
+            self.minimize.append(mode)
+            grid.addWidget(mode, i + 1, 3)
         layout.addLayout(grid)
-        self.larger = QCheckBox("최소 용량만으로 미달할 때 큰 용량도 탐색")
+        hint = label("1% 최소화는 3% 미만을 충족으로 보고, 0%에 최대한 가깝게 조정합니다.", "accent")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.larger = QCheckBox("큰 용량도 탐색")
         self.larger.setChecked(larger)
         layout.addWidget(self.larger)
         layout.addWidget(label("같은 용량에서는 같은 NET의 DUT PAD에 가까운 순으로 제거합니다.", "note"))
         layout.addWidget(actions(self, "목표 적용"))
-        scaled(self, 480, 325)
+        scaled(self, 560, 440)
+
+    @staticmethod
+    def minimize_box(on, percent):
+        mode = QCheckBox("1% 최소화")
+        mode.setAccessibleName(f"{on.text()} 1% 최소화")
+        mode.setEnabled(on.isChecked())
+        on.toggled.connect(mode.setEnabled)
+        normal = 5.0
+
+        def sync(value):
+            nonlocal normal
+            if value != 1:
+                normal = value
+            mode.setChecked(value == 1)
+
+        def toggle(checked):
+            if checked != (percent.value() == 1):
+                percent.setValue(1 if checked else normal)
+
+        sync(percent.value())
+        percent.valueChanged.connect(sync)
+        mode.toggled.connect(toggle)
+        return mode
 
     def accept(self):
         self.targets = tuple(

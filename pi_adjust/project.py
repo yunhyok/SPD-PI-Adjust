@@ -25,6 +25,7 @@ class Project:
 
     def __post_init__(self):
         self.models, issues = model_library(self.board)
+        self.unselected_count = sum(c.net in self.board.unselected for c in self.board.caps)
         self.rows = match_ports(self.board, self.network)
         self.ports = choose(self.rows)
         self.warnings = [*self.board.warnings, *self.network.warnings, *issues]
@@ -85,14 +86,36 @@ class Project:
     def removed(self):
         return set().union(*(ch.removed for ch in self.channels))
 
+    @property
+    def removal_warnings(self):
+        return [w for c in self.channels for w in c.removal_warnings]
+
+    @property
+    def comparison_warnings(self):
+        warnings = []
+        for c in self.channels:
+            if c.reason or c.name not in self.measured:
+                continue
+            for t, predicted, actual in zip(self.targets, c.predicted, self.measured[c.name][1]):
+                if t.accepts(predicted) != t.accepts(actual):
+                    change = (
+                        "예상 충족 → 재해석 미달" if t.accepts(predicted) else "예상 미달 → 재해석 충족"
+                    )
+                    warnings.append(
+                        f"{c.name} · {t.mhz:g} MHz · {change} ({t.display(predicted)}% → {t.display(actual)}%)"
+                    )
+        return warnings
+
     def issues(self):
-        problems = self.warnings.copy()
+        problems = self.warnings + self.comparison_warnings + self.removal_warnings
         if self.actual:
             problems.extend(f"재해석 · {w}" for w in self.actual[0].warnings)
         for c in self.channels:
             if c.reason:
                 problems.append(f"{c.name} · {c.reason}")
             for r in c.rails:
+                if r.port.net in self.board.unselected:
+                    problems.append(f"{r.port.net} · SPD에서 미선택된 NET · Touchstone 해석 조건 확인")
                 if r.reason:
                     problems.append(f"{r.port.net} · {r.reason}")
             if c.increased_peak:
@@ -123,7 +146,7 @@ def report(project: Project):
     h1{font-size:18pt} h2{font-size:14pt;color:#99c9ff;margin-top:24px} h3{font-size:12pt}
     table{border-collapse:collapse;font-size:10pt;color:#17191d} td{background:white} th{background:#e4edf5}
     td,th{border:1px solid #151515;text-align:center;vertical-align:middle}
-    b{color:#ff9898} @media print{body,h2{color:black;background:white}b{color:#a00}}</style></head><body>
+    b{color:#ff9898} a{color:#99c9ff} @media print{body,h2,a{color:black;background:white}b{color:#a00}}</style></head><body>
     <h1>SPD PI Adjust · Decap 제거 검토</h1>""",
         f"<p>SPD　{escape(board.path.name)}<br>원본 해석　{escape(network.path.name)}<br>",
         # Lets a reviewer confirm which input the proposal was computed from.
@@ -136,26 +159,47 @@ def report(project: Project):
             "평면 전류와 변경 후 상호 결합은 재해석하지 않습니다.</p>"
         ),
     ]
+    if project.unselected_count:
+        res.append(
+            f"<p>SPD Decap {len(board.caps):,}개 중 미선택 NET 소속 {project.unselected_count:,}개. "
+            "PowerSI의 NET 미선택(.NetList Unselected)과 부품 비활성(.Connect Usage)은 별도 상태입니다.</p>"
+        )
     if project.actual:
         res.append(f"<p>사용자가 연결한 재해석 파일　{escape(project.actual[0].path.name)}</p>")
     if project.processing:
         res.append(f"<p>입력 처리　{escape(project.processing)}</p>")
-    res.append("<h2>01 / 채널별 편차 (%)</h2>")
+    if any(t.minimize for t in project.targets):
+        res.append(
+            "<p><b>1% 최소화</b>는 편차 3% 미만을 충족으로 판정하고, 그 안에서도 0%에 더 가깝게 조정합니다.</p>"
+        )
+    res.append(
+        '<p><a href="#summary">채널별 판정</a>　<a href="#sites">SITE별 임피던스</a>　<a href="#changes">제거 부품</a></p>'
+    )
+    highlighted = set()
+    for title, warnings in (
+        ("예상과 재해석 판정이 다른 항목", project.comparison_warnings),
+        ("대량 또는 모델 전량 제거 경고 · 장착 수량과 공진 변화를 확인할 것", project.removal_warnings),
+    ):
+        if warnings:
+            res.append(f"<p><b>{title}</b></p>")
+            res.append("<ul>" + "".join(f"<li>{escape(t)}</li>" for t in warnings) + "</ul>")
+            highlighted.update(warnings)
+    res.append('<h2><a name="summary"></a>01 / 채널별 편차 (%)</h2>')
     summaries = []
     details = []
     changes = []
     for ch in project.channels:
         ref = project.measured.get(ch.name)
         for j, t in enumerate(project.targets):
-            status = ch.reason or ("예상 충족" if ch.predicted[j] <= t.percent else "미달")
+            status = ch.reason or ("예상 충족" if t.accepts(ch.predicted[j]) else "미달")
             summaries.append(
                 [
                     ch.name,
                     f"{t.mhz:g}",
-                    f"{t.percent:g}",
-                    "—" if ch.reason else f"{ch.initial[j]:.3f}",
-                    "—" if ch.reason else f"{ch.predicted[j]:.3f}",
-                    f"{ref[1][j]:.3f}" if ref and not ch.reason else "—",
+                    t.label if t.minimize else f"{t.percent:g}",
+                    "—" if ch.reason else t.display(ch.initial[j]),
+                    "—" if ch.reason else t.display(ch.predicted[j]),
+                    t.display(ref[1][j]) if ref and not ch.reason else "—",
                     len(ch.removed),
                     status,
                 ]
@@ -164,7 +208,7 @@ def report(project: Project):
                 summaries[-1].extend(
                     [
                         "—" if ch.reason else f"{ch.predicted[j] - ref[1][j]:+.3f}",
-                        "보류" if ch.reason else ("충족" if ref[1][j] <= t.percent else "미달"),
+                        "보류" if ch.reason else ("충족" if t.accepts(ref[1][j]) else "미달"),
                     ]
                 )
             for i, r in enumerate(ch.rails):
@@ -207,20 +251,20 @@ def report(project: Project):
             "<p>오차는 예상 편차에서 재해석 편차를 뺀 값입니다. 포트 번호는 원본 → 재해석 순입니다.</p>"
         )
     res.append(_table(headers, summaries))
-    res.append("<h2>02 / SITE별 |Zii| (mΩ) 및 장착 수량</h2>")
+    res.append('<h2><a name="sites"></a>02 / SITE별 |Zii| (mΩ) 및 장착 수량</h2>')
     res.append(
         _table(
             ["NET", "SITE", "포트", "원본 방향", "MHz", "원본", "예상", "재해석", "기존", "잔여"],
             details,
         )
     )
-    res.append("<h2>03 / 새 SPD에서 비활성화할 부품 · 좌표와 거리 (mm)</h2>")
+    res.append('<h2><a name="changes"></a>03 / 새 SPD에서 비활성화할 부품 · 좌표와 거리 (mm)</h2>')
     res.append(
         _table(["NET", "RefDes", "모델", "용량", "층", "X", "Y", "PAD 거리", "구분"], changes)
         if changes
         else "<p>추가 제거 없음</p>"
     )
-    if issues := project.issues():
+    if issues := [s for s in project.issues() if s not in highlighted]:
         res.append(
             "<h2>04 / 확인 사항</h2><ul>" + "".join(f"<li>{escape(t)}</li>" for t in issues) + "</ul>"
         )

@@ -87,6 +87,19 @@ class SPDTests(unittest.TestCase):
             ".PartialCkt CAP_TEST ExtNode = 1 2\r\n* model comment\r\nC1 1 2 1u\r\n.EndPartialCkt\r\n",
         )
 
+    def test_unselected_net_is_independent_of_component_usage(self):
+        data = synthetic_spd() + (
+            b".NetList\n\t::Unselected\n\tVDD/0 Color = RED\n"
+            b"\tVDD/1::Unselected Color = BLUE\n\tVDD/2::UnselectedOther\n.EndNetList\n"
+        )
+        self.source.write_bytes(data)
+        board = parse_spd(self.source)
+        self.assertEqual(board.unselected, {"VDD/1"})
+        self.assertTrue(next(c for c in board.caps if c.net == "VDD/1").active)
+        out = self.root / "copy.spd"
+        export_spd(board, {"C1"}, out)
+        self.assertEqual(out.read_bytes().split(b".NetList")[1], data.split(b".NetList")[1])
+
     def test_export_only_changes_usage_bytes_including_continuation(self):
         original = self.source.read_bytes()
         board = parse_spd(self.source)

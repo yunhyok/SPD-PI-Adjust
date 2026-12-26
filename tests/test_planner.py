@@ -193,9 +193,135 @@ def test_ladder_manual_holes_against_direct_reduction(project):
             c = near
         return z + rail.step * (c.distance - ordered[0].distance)
 
-    for indices in [[0, 1, 2], [1], [2, 3, 9], [0, 1, 6, 7], [8, 9]]:
+    cache = {}
+    for indices in [[0, 1, 2], [1], [2, 3, 9], [0, 1, 6, 7], [8, 9], [0, 8, 9], [0, 1, 8, 9]]:
         refs = {ordered[i].ref for i in indices}
         np.testing.assert_allclose(rail.estimate(refs), rail.original + solve(refs) - solve(set()))
+        np.testing.assert_allclose(rail.estimate(refs, cache), rail.estimate(refs))
+    assert len(cache) == 4
+
+
+def test_distributed_bank_uses_frequency_specific_reference(project):
+    rail = project.channels[0].rails[0]
+    inputs = np.array([1e8, 1e8])
+    branches = {ref: np.repeat(y, 2) for ref, y in rail.branches.items()}
+    low = abs(rail.tail[0, 0]) / 2
+    r = replace(rail, original=np.array([low, 10.0]), branches=branches, hz=inputs)
+    np.testing.assert_allclose(r.step, rail.step[0] * np.array([0.04, 1.0]))
+    np.testing.assert_array_equal(r.estimate(set()), r.original)
+    assert abs(r.tail[0, 0]) < abs(r.tail[0, 1])
+
+
+def _rail(project, index, original, impedance, count=2):
+    template = project.channels[0].rails[0].caps[0]
+    caps = tuple(replace(template, ref=f"C{i}/{index}", distance=i / count) for i in range(count))
+    original = np.atleast_1d(original)
+    y = np.atleast_1d(1 / np.asarray(impedance))
+    return Rail(
+        Port(index, str(index)),
+        caps,
+        original,
+        {c.ref: y for c in caps},
+        "",
+        np.ones(len(original)) * 1e8,
+    )
+
+
+@pytest.mark.parametrize("start,branch,count", [(97.8j, 3.3j, 3), (99j, 2j, 2)])
+def test_minimize_continues_inside_one_and_three_percent(project, start, branch, count):
+    rail = _rail(project, 0, start, branch, count)
+    fixed = _rail(project, 1, 100j, 1j, 0)
+    ch = Channel("supply", (rail, fixed), np.array([1]))
+    assert ch.met and ch.needs_search
+    recommend(ch, project.models)
+    assert len(ch.removed) == count - 1
+    assert ch.predicted[0] == pytest.approx(0)
+    assert ch.met and not ch.increased_peak
+    for limit in (3, 5):
+        ordinary = Channel("supply", (rail, fixed), np.array([limit]))
+        recommend(ordinary, project.models)
+        assert not ordinary.removed
+    equal = Channel("supply", (replace(rail, original=fixed.original), fixed), np.array([1]))
+    recommend(equal, project.models)
+    assert not equal.removed
+
+
+def test_minimize_can_use_larger_inside_three_percent(project):
+    rail = _rail(project, 0, 97j, 4.5j)
+    small, big = rail.caps
+    rail = replace(
+        rail,
+        caps=(small, replace(big, part="CAP_B")),
+        branches={small.ref: np.array([-2j / 9]), big.ref: np.array([-4j / 9])},
+    )
+    fixed = _rail(project, 1, 100j, 1j, 0)
+    ch = Channel("supply", (rail, fixed), np.array([1]))
+    recommend(ch, project.models)
+    assert ch.met and ch.removed == {small.ref} and 1 < ch.predicted[0] < 3
+    recommend(ch, project.models, True)
+    assert ch.removed == {big.ref} and ch.predicted[0] == pytest.approx(0)
+    assert any("CAP_B 전량 제거" in s for s in ch.removal_warnings)
+
+
+@pytest.mark.parametrize("count", [2, 513])
+def test_minimize_preserves_other_goals_with_joint_step(project, count):
+    # Both exhaustive and sequential search must find the simultaneous SITE move.
+    scale = 1j * count * (count - 1)
+    a = _rail(project, 0, [90j, -97j, 97j], scale * np.array([10, 4, 3]), count)
+    b = _rail(project, 1, [90j, 97j, -97j], scale * np.array([10, 3, 4]), count)
+    fixed = _rail(project, 2, [100j] * 3, [1j] * 3, 0)
+    ch = Channel("supply", (a, b, fixed), np.array([1, 3, 3]))
+    for r in (a, b):
+        ch.set_removed({r.caps[0].ref})
+        assert max(ch.predicted[1:]) > 3
+    recommend(ch, project.models)
+    assert ch.met and len(ch.removed) == 2 and not ch.increased_peak
+    assert ch.predicted[0] == pytest.approx(0) and max(ch.predicted[1:]) < 3
+
+
+def test_minimize_boundary_including_actual_report(project):
+    t = Target(100, 1)
+    near = np.nextafter(3.0, 0)
+    assert t.accepts(near) and not t.accepts(3.0) and not t.accepts(3.1)
+    assert Target(100, 3).accepts(3) and not Target(100, 1.001).accepts(2)
+    project.calculate(project.ports, (t,), False)
+    project.compare(project.network, project.ports)
+    c = project.channels[0]
+    c.predicted[0] = 3
+    assert not c.met
+    c.predicted[0] = near
+    assert c.met
+    project.measured[c.name][1][0] = 3
+    html = report(project)
+    assert "1% 최소화 (&lt;3%)" in html and "&lt;3.000" in html
+    assert "예상 충족 → 재해석 미달" in html
+    assert "예상과 재해석 판정이 다른 항목" in html
+    project.clear_actual()
+    assert not project.comparison_warnings
+
+
+def test_large_removal_warns_without_count_cap(project):
+    rail = _rail(project, 0, 99j, 60j, 60)
+    fixed = _rail(project, 1, 100j, 1j, 0)
+    ch = Channel("supply", (rail, fixed), np.array([1]))
+    recommend(ch, project.models)
+    assert len(ch.removed) == 30 and ch.met
+    assert any("대량 제거 30/60개" in w for w in ch.removal_warnings)
+    ch.set_removed({c.ref for c in rail.caps[:19]})
+    assert not ch.removal_warnings
+    ch.set_removed({c.ref for c in rail.caps[:20]})
+    assert ch.removal_warnings
+    ch.set_removed(set())
+    assert not ch.removal_warnings
+
+
+def test_report_distinguishes_unselected_net_from_disabled_parts(project):
+    board = replace(project.board, unselected=frozenset({"VCORE/0"}))
+    p = Project(board, project.network)
+    p.calculate(p.ports, project.targets, False)
+    assert p.unselected_count == 10
+    assert any("VCORE/0" in w and "미선택" in w for w in p.issues())
+    assert "미선택 NET 소속 10개" in report(p)
 
 
 def test_larger_allowed_only_when_small_fails(project):

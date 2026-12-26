@@ -212,7 +212,6 @@ class Window(QMainWindow):
         self.ports_button = button("포트 선택…", self.edit_ports)
         self.target_button = button("목표 설정…", self.conditions)
         self.freq = combo("표에 표시할 주파수")
-        self.freq.setMinimumContentsLength(14)
         self.freq.currentIndexChanged.connect(self.frequency_changed)
         line.addLayout(
             row(
@@ -240,6 +239,8 @@ class Window(QMainWindow):
         side.addWidget(self.query)
         self.groups = table(["채널", "원본 %", "예상 %", "제거"])
         self.groups.setAccessibleName("채널별 목표 편차")
+        self.groups.setMinimumWidth(292)
+        self.groups.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.groups.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.groups.horizontalHeader().setMinimumSectionSize(50)
         for j, w in enumerate((0, 66, 66, 51)):
@@ -250,6 +251,9 @@ class Window(QMainWindow):
         self.notes = label("", "note")
         self.notes.setWordWrap(True)
         side.addWidget(self.notes)
+        self.removal_alert = label("", "warn")
+        self.removal_alert.setWordWrap(True)
+        side.addWidget(self.removal_alert)
         self.right = QSplitter(Qt.Orientation.Vertical)
         self.right.setHandleWidth(8)
         self.right.setChildrenCollapsible(False)
@@ -312,6 +316,8 @@ class Window(QMainWindow):
         self.layer.currentTextChanged.connect(self.layer_changed)
         self.copper = button("구리층 읽기", self.read_copper)
         self.face = combo("배치면")
+        for selector in (self.map_site, self.face, self.layer):
+            selector.setMinimumContentsLength(3)
         for text, side, mirror in (
             ("전체 면", "", False),
             ("Top", "Top", False),
@@ -557,7 +563,7 @@ class Window(QMainWindow):
         self.device_btn.setToolTip(text.replace("  /  ", "\n"))
 
     def target_text(self):
-        return "   /   ".join(f"{t.mhz:g} MHz ≤ {t.percent:g}%" for t in self.targets)
+        return "   /   ".join(f"{t.mhz:g} MHz {t.label}" for t in self.targets)
 
     def calculate(self, p, ports, targets, larger):
         def task():
@@ -583,8 +589,10 @@ class Window(QMainWindow):
         self.ports_button.setToolTip("사용 중인 측정 포트 / 전체 포트")
         self.freq.blockSignals(True)
         self.freq.clear()
+        self.freq.setMinimumContentsLength(20 if any(t.minimize for t in self.targets) else 14)
         for t in self.targets:
-            self.freq.addItem(f"{t.mhz:g} MHz  ≤ {t.percent:g}%")
+            self.freq.addItem(f"{t.mhz:g} MHz  {t.label}")
+        self.freq.setToolTip(self.target_text())
         self.freq.blockSignals(False)
         hz = project.network.hz[project.network.hz > 0]
         self.wide.setToolTip(
@@ -611,25 +619,35 @@ class Window(QMainWindow):
         self.visual.setCurrentIndex(0)
         self.detail.setCurrentIndex(0)
         self.refresh_total()
+        excluded = (
+            f" (미선택 NET {project.unselected_count:,}개 포함)" if project.unselected_count else ""
+        )
         self.statusBar().showMessage(
-            f"{len(project.network.hz):,}개 주파수  ·  {len(project.board.caps):,}개 Decap  ·  "
+            f"{len(project.network.hz):,}개 주파수  ·  Decap {len(project.board.caps):,}개{excluded}  ·  "
             f"목표 {self.target_text()}  ·  {'큰 용량 허용' if self.larger else '최소 용량 우선'}"
         )
 
     def group_row(self, i, c):
         k = self.freq.currentIndex()
-        upper = self.targets[k].percent
+        target = self.targets[k]
         cell(self.groups, i, 0, c.name, left=True, tip=c.reason or c.name)
         for j, val in enumerate((c.initial[k], c.predicted[k])):
             cell(
                 self.groups,
                 i,
                 j + 1,
-                "—" if c.reason else f"{val:.2f}",
-                GREEN if val <= upper else AMBER,
-                tip=c.reason or f"{val:.6g} %",
+                "—" if c.reason else target.display(val, 2),
+                GREEN if target.accepts(val) else AMBER,
+                tip=c.reason or f"{target.display(val, 6)}%  ·  {target.label}",
             )
-        cell(self.groups, i, 3, len(c.removed) if not c.reason else "확인")
+        cell(
+            self.groups,
+            i,
+            3,
+            len(c.removed) if not c.reason else "확인",
+            AMBER if c.removal_warnings else "",
+            tip="\n".join(c.removal_warnings),
+        )
 
     def refresh_total(self):
         p = self.project
@@ -638,15 +656,22 @@ class Window(QMainWindow):
         count = len(p.removed)
         self.total.setText(f"추가 제거  {count:,}개")
         self.save_btn.setEnabled(count > 0)
-        self.report_btn.setText(f"검토 보고서 ({len(p.issues())})" if p.issues() else "검토 보고서")
-        self.notes.setText(
-            (
-                "전체 목표 기준  ·  확인 필요 " + str(pending) + "개"
-                if pending
-                else "전체 목표 기준  ·  예상 충족"
-            )
-            + "\n예상치는 PowerSI 재해석으로 확인하세요."
+        issues = p.issues()
+        self.report_btn.setText(f"검토 보고서 ({len(issues)})" if issues else "검토 보고서")
+        warnings = p.removal_warnings
+        self.removal_alert.setVisible(bool(warnings))
+        self.removal_alert.setText(f"대량·전량 제거 경고 {len(warnings)}건  ·  보고서 확인")
+        self.removal_alert.setToolTip("\n".join(warnings))
+        rule = "전체 목표 기준" + (" (1%는 3% 미만)" if any(t.minimize for t in self.targets) else "")
+        status = f"확인 필요 {pending}개" if pending else "예상 충족"
+        comparison = p.comparison_warnings
+        note = (
+            f"재해석 판정 변경 {len(comparison)}건  ·  보고서 확인"
+            if p.actual
+            else "예상치는 PowerSI 재해석으로 확인하세요."
         )
+        self.notes.setText(f"{rule}  ·  {status}\n{note}")
+        self.notes.setToolTip("\n".join(comparison))
 
     def frequency_changed(self, k):
         if k < 0 or not self.project:
@@ -705,10 +730,14 @@ class Window(QMainWindow):
         actual = self.project.measured.get(c.name)
         self.sweep.index = k
         self.sweep.set_data(self.project.network, c, self.targets, self.project.actual)
+        target = self.targets[k]
+        display = target.display
+        measured = ""
+        if actual:
+            status = "충족" if target.accepts(actual[1][k]) else "미달"
+            measured = f"   재해석 {display(actual[1][k])}% {status}"
         self.result.setText(
-            c.reason
-            or f"편차  {c.initial[k]:.3f}%  →  {c.predicted[k]:.3f}%"
-            + (f"   재해석 {actual[1][k]:.3f}%" if actual else "")
+            c.reason or f"편차  {display(c.initial[k])}%  →  {display(c.predicted[k])}%" + measured
         )
         t = self.sites
         t.setColumnHidden(6, actual is None)
@@ -970,6 +999,10 @@ class Window(QMainWindow):
             return
         remain = sum(bool(c.reason) or not c.met for c in project.channels)
         warning = f"\n목표 미달 또는 확인 필요 채널 {remain}개" if remain else ""
+        if warnings := project.removal_warnings:
+            warning += f"\n대량·전량 제거 경고 {len(warnings)}건\n" + "\n".join(warnings[:3])
+            if len(warnings) > 3:
+                warning += "\n나머지 경고는 검토 보고서에서 확인하세요."
         if any(c.increased_peak for c in project.channels):
             warning += "\n수동 변경으로 예상 최댓값이 증가한 채널이 있습니다."
         if project.board.path.resolve() == (ROOT / "examples/demo.spd").resolve():
@@ -1069,6 +1102,9 @@ def main():
             export_spd(project.board, project.removed, path)
             if sum(not c.active for c in parse_spd(path).caps) != 14:
                 return 2
+        project.calculate(project.ports, (Target(100, 1),), True)
+        if len(project.removed) != 11 or not all(c.met for c in project.channels):
+            return 4
         return 0
     window.show()
     return app.exec()
