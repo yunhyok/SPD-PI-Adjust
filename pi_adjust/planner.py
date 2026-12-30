@@ -203,13 +203,18 @@ class Channel:
     targets: tuple[Target, ...]
     reason: str = ""
     enabled: bool = True
+    preview: bool = False
+
+    @property
+    def tuned(self):
+        return self.enabled and not self.preview
 
     def __post_init__(self):
         self.before = np.abs([r.original for r in self.rails])
         try:
             self.initial = deviation(self.before)
         except ValueError as exc:
-            if self.enabled:
+            if self.tuned:
                 raise ValueError(f"{self.name} · {exc}") from exc
             self.reason = str(exc)
             self.initial = np.full(len(self.targets), np.nan)
@@ -221,7 +226,7 @@ class Channel:
             c.ref
             for r in self.rails
             for c in r.caps
-            if self.enabled and not self.reason and c.adjustable and c.ref in r.branches and r.count > 1
+            if self.tuned and not self.reason and c.adjustable and c.ref in r.branches and r.count > 1
         }
         self.suggested = frozenset()
         self.set_removed(set())
@@ -260,7 +265,7 @@ class Channel:
 
     @property
     def met(self):
-        return self.enabled and not self.reason and bool(np.all(self.predicted <= self.bounds))
+        return self.tuned and not self.reason and bool(np.all(self.predicted <= self.bounds))
 
     @property
     def needs_search(self):
@@ -462,6 +467,8 @@ def plan(
     allow_larger=False,
     engine: Engine | None = None,
     settings: dict[str, ChannelSetting] | None = None,
+    *,
+    preview=False,
 ) -> list[Channel]:
     validate_targets(targets)
     settings = settings or {}
@@ -481,7 +488,7 @@ def plan(
         if p.channel not in settings or settings[p.channel].enabled:
             sites.add(p.site)
         groups[p.channel].append(p)
-    if not groups or len(sites) == 1:  # Zero active sites is the read-only, all-excluded view.
+    if not groups or (not preview and len(sites) == 1):
         raise ValueError("비교할 DUT SITE가 2개 이상 필요합니다. 포트 연결을 확인하세요.")
     by_net = defaultdict(list)
     for c in board.caps:
@@ -515,11 +522,11 @@ def plan(
             base = sample(network, hz, [p.index for p in group])
         except ValueError as exc:
             raise ValueError(f"{name} · {exc}") from exc
-        z_models = impedances(tuple(hz)) if setting.enabled else {}
+        z_models = impedances(tuple(hz)) if setting.enabled and not preview else {}
         rails = []
         for p, original in zip(group, base):
             caps = tuple(by_net[p.net])
-            if not setting.enabled:
+            if preview or not setting.enabled:
                 rails.append(Rail(p, caps, original, {}, "", hz))
                 continue
             active = [c for c in caps if c.active]
@@ -538,7 +545,9 @@ def plan(
             rails.append(Rail(p, caps, original, branches, issue, hz))
         missing = sites - {p.site for p in group} if setting.enabled else set()
         issue = "누락 SITE " + ", ".join(sorted(missing)) if missing else ""
-        channel = Channel(name, tuple(rails), goals, issue, setting.enabled)
+        if preview and len(group) < 2:
+            issue = "비교할 SITE 부족"
+        channel = Channel(name, tuple(rails), goals, issue, setting.enabled, preview)
         channels.append(channel)
     pending = [ch for ch in channels if ch.needs_search]
     if engine and engine.limit > 1 and engine.pool and len(pending) > 1:

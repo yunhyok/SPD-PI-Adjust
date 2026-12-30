@@ -2,11 +2,13 @@
 
 import sys
 import traceback
+from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt, QThread, Slot
-from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence
+from PySide6.QtCore import QItemSelectionModel, QSettings, QSignalBlocker, QSize, Qt, QThread, Slot
+from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QCheckBox,
     QComboBox,
@@ -29,7 +31,7 @@ from . import __version__
 from .artwork import read_artwork
 from .compute import Engine
 from .matching import choose, match_ports, selection_issue
-from .planner import Target
+from .planner import ChannelSetting, Target, covers
 from .project import Project, report
 from .spd import export_spd
 from .spice import format_cap
@@ -40,6 +42,7 @@ from .widgets import (
     ROOT,
     TS_FILTER,
     Conditions,
+    GoalFields,
     HtmlDialog,
     Inputs,
     Performance,
@@ -99,8 +102,10 @@ class Window(QMainWindow):
     job = None
     dirty = False
     targets = (Target(100, 5),)
+    preferred_targets = targets
     larger = False
     art = None
+    editor = None
 
     def __init__(self):
         super().__init__()
@@ -145,7 +150,8 @@ class Window(QMainWindow):
                 "분석(&A)",
                 [
                     ("측정 포트 선택…", "Ctrl+P", self.edit_ports, True),
-                    ("채널별 목표 설정…", "Ctrl+T", self.conditions, False),
+                    ("목표 편집", "Ctrl+T", self.conditions, False),
+                    ("튜닝 실행", "Ctrl+Return", self.tune, True),
                     ("연산 설정…", "Ctrl+E", self.performance, False),
                     ("재해석 결과 비교…", "Ctrl+R", self.compare, True),
                     ("검토 보고서…", "Ctrl+H", self.report, True),
@@ -165,6 +171,12 @@ class Window(QMainWindow):
                 menu.addAction(action)
                 if requires:
                     self.needs_project.append(action)
+                    if fn == self.save:
+                        self.save_action = action
+                    elif fn == self.compare:
+                        self.compare_action = action
+                    elif fn == self.tune:
+                        self.tune_action = action
 
     def welcome(self):
         home, v = page(12)
@@ -182,8 +194,8 @@ class Window(QMainWindow):
         u.addSpacing(6)
         for lead, content in [
             ("01", "SPD 설계와 같은 장착 상태의 Touchstone 파일 열기"),
-            ("02", "DUT 포트와 목표 편차 확인  ·  기본 100 MHz, 5%"),
-            ("03", "예상 변화와 도면 검토 후 새 SPD로 저장"),
+            ("02", "원본 PI 곡선을 보며 채널별 튜닝 여부와 목표 선택"),
+            ("03", "튜닝 실행 후 예상 변화와 도면 검토, 새 SPD로 저장"),
         ]:
             u.addLayout(row(label(lead, "accent"), label(content), None))
         u.addSpacing(11)
@@ -211,7 +223,6 @@ class Window(QMainWindow):
         self.files = label("", "note")
         self.files.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.ports_button = button("포트 선택…", self.edit_ports)
-        self.target_button = button("채널별 목표 설정…", self.conditions)
         self.freq = combo("선택 채널의 표시 주파수와 목표")
         self.freq.currentIndexChanged.connect(self.frequency_changed)
         line.addLayout(
@@ -220,7 +231,6 @@ class Window(QMainWindow):
                 self.files,
                 self.ports_button,
                 self.freq,
-                self.target_button,
                 button("도움말", self.help),
             )
         )
@@ -230,28 +240,57 @@ class Window(QMainWindow):
         self.split.setChildrenCollapsible(False)
         self.split.setHandleWidth(8)
         v.addWidget(self.split, 1)
-        left, side = page()
+        left, self.side = page()
+        side = self.side
         self.split.addWidget(left)
         self.summary = label("", "accent")
         side.addLayout(row(label("PWR 채널", "title"), None, self.summary))
         self.query = QLineEdit()
-        self.query.setPlaceholderText("채널 검색")
+        self.query.setPlaceholderText("검색")
+        self.query.setAccessibleName("채널 검색")
         self.query.textChanged.connect(self.filter_channels)
-        side.addWidget(self.query)
-        self.groups = table(["채널 / 목표", "원본 %", "예상 %", "제거"])
-        self.groups.setAccessibleName("채널별 목표 편차")
+        self.select_all = button("전체 선택", self.select_visible)
+        self.select_all.setToolTip("검색 결과에 보이는 모든 행 선택 · Ctrl+A")
+        self.enable_rows = button("튜닝 켜기", lambda: self.set_tuning(True))
+        self.disable_rows = button("끄기", lambda: self.set_tuning(False))
+        self.enable_rows.setToolTip("선택한 채널의 튜닝 켜기")
+        self.disable_rows.setToolTip("선택한 채널의 튜닝 끄기")
+        self.disable_rows.setAccessibleName("선택 채널 튜닝 끄기")
+        self.channel_bar, bar = page()
+        bar.addLayout(row(self.query, self.select_all, self.enable_rows, self.disable_rows))
+        side.addWidget(self.channel_bar)
+        self.groups = table(["튜닝 · 채널 / 목표", "원본 %", "예상 %", "제거"])
+        self.groups.setAccessibleName("채널별 튜닝 여부와 목표 편차")
+        self.groups.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.groups.setMinimumWidth(292)
         self.groups.verticalHeader().setDefaultSectionSize(
             self.groups.fontMetrics().lineSpacing() * 2 + 12
         )
         self.groups.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.groups.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.groups.horizontalHeader().setMinimumSectionSize(50)
-        for j, w in enumerate((0, 66, 66, 51)):
+        self.groups.horizontalHeader().setMinimumSectionSize(42)
+        for j, w in enumerate((0, 60, 60, 46)):
             if j:
                 self.groups.setColumnWidth(j, w)
         self.groups.currentCellChanged.connect(self.choose_channel)
-        side.addWidget(self.groups)
+        self.groups.itemChanged.connect(self.check_channel)
+        self.groups.itemSelectionChanged.connect(self.selection_changed)
+        self.groups.cellDoubleClicked.connect(lambda *_: self.conditions())
+        side.addWidget(self.groups, 1)
+        self.goal_tools, controls = page()
+        self.target_button = button("선택 목표", self.conditions)
+        self.common_button = button("공통 목표", lambda: self.open_editor(common=True))
+        self.reset_goal = button("공통 복원", lambda: self.set_goals(None))
+        self.target_button.setToolTip("선택한 한 개 또는 여러 채널의 목표 편집 · Ctrl+T")
+        self.common_button.setToolTip("개별 목표를 설정하지 않은 모든 채널의 기본값 변경")
+        self.reset_goal.setToolTip("선택한 채널을 공통 목표로 복원")
+        controls.addLayout(row(self.target_button, self.common_button, self.reset_goal))
+        self.larger_box = QCheckBox("큰 용량도 탐색")
+        self.larger_box.clicked.connect(self.change_larger)
+        self.tune_btn = button("튜닝 실행", self.tune, True)
+        self.tune_btn.setToolTip("체크한 모든 채널의 Decap 제거 후보 계산 · Ctrl+Enter")
+        controls.addLayout(row(self.larger_box, None, self.tune_btn))
+        side.addWidget(self.goal_tools)
         self.notes = label("", "note")
         self.notes.setWordWrap(True)
         side.addWidget(self.notes)
@@ -300,6 +339,9 @@ class Window(QMainWindow):
         self.sites.cellDoubleClicked.connect(self.open_site)
         self.detail.addTab(self.sites, "SITE 비교")
         self.make_cap_view()
+        self.detail.currentChanged.connect(
+            lambda index: self.populate_caps() if index == 1 and not self.caps.rowCount() else None
+        )
         self.explain = label("", "note")
         self.explain.setWordWrap(True)
         lo.addWidget(self.explain)
@@ -525,46 +567,187 @@ class Window(QMainWindow):
             if not dialog.exec():
                 return
             ports = dialog.ports
-        self.choose_targets(project, ports)
+        hz = project.network.hz
+        targets = tuple(t for t in self.preferred_targets if covers(hz, [t.mhz * 1e6]))
+        if not targets:
+            positive = hz[hz > 0]
+            if not len(positive):
+                self.error("PI 곡선에 표시할 양의 주파수가 없습니다. Touchstone 파일을 확인하세요.")
+                return
+            mhz = 100 if covers(hz, [1e8]) else min(positive, key=lambda f: abs(f - 1e8)) / 1e6
+            targets = (Target(mhz, self.preferred_targets[0].percent),)
+        fallback = targets != self.preferred_targets
+        if self.preview(project, ports, targets, self.larger, {}) and fallback:
+            self.statusBar().showMessage(
+                f"이 파일의 입력 범위에 맞춘 공통 목표  ·  {self.target_text()}"
+            )
 
     def edit_ports(self):
         p = self.project
         d = PortDialog(self, p.board, p.rows, p.ports)
         if d.exec() and d.ports != p.ports:
-            self.choose_targets(p, d.ports)
+            self.preview(p, d.ports, self.targets, self.larger, p.settings)
 
-    def conditions(self):
-        self.choose_targets(self.project, self.project.ports if self.project else ())
-
-    def choose_targets(self, project, ports):
-        editing = project is not None and project is self.project
-        dialog = Conditions(
-            self,
-            self.targets,
-            self.larger,
-            project.network.hz if project else None,
-            ports=ports,
-            settings=project.settings if project else None,
-            selected=self.current.name if editing else "",
-        )
-        if not dialog.exec():
-            return
-        targets, larger = dialog.targets, dialog.larger.isChecked()
-        if not project:
-            self.targets, self.larger = targets, larger
-            self.statusBar().showMessage(f"다음 분석에 적용할 목표  ·  {self.target_text()}")
-            return
-        if editing:
-            if (ports, targets, larger, dialog.settings) == (
+    def preview(self, project, ports, targets, larger, settings):
+        settings = {name: s for name, s in settings.items() if s != ChannelSetting()}
+        if project is self.project:
+            if (ports, targets, larger, settings) == (
                 project.ports,
-                project.targets,
-                project.larger,
+                self.targets,
+                self.larger,
                 project.settings,
             ):
-                return
+                return True
             if not self.discard():
-                return
-        self.calculate(project, ports, targets, larger, dialog.settings)
+                return False
+        try:
+            project.calculate(ports, targets, larger, settings=settings, preview=True)
+        except ValueError as exc:
+            self.error(exc)
+            return False
+        self.show_project(project)
+        return True
+
+    def selected_channels(self):
+        if not self.project:
+            return []
+        return [
+            self.project.channels[i.row()]
+            for i in self.groups.selectionModel().selectedRows()
+            if not self.groups.isRowHidden(i.row())
+        ]
+
+    def selection_changed(self):
+        channels = self.selected_channels()
+        count = len(channels)
+        self.target_button.setText(f"선택 목표 ({count})")
+        self.target_button.setEnabled(bool(count))
+        self.reset_goal.setEnabled(
+            any(
+                c.name in self.project.settings and self.project.settings[c.name].targets
+                for c in channels
+            )
+        )
+        self.enable_rows.setEnabled(any(not c.enabled for c in channels))
+        self.disable_rows.setEnabled(any(c.enabled for c in channels))
+
+    def select_visible(self):
+        self.groups.selectAll()
+        self.groups.setFocus()
+
+    def check_channel(self, item):
+        if item.column() != 0 or not self.project:
+            return
+        ch = self.project.channels[item.row()]
+        enabled = item.checkState() == CHECKED
+        if enabled != ch.enabled and not self.set_tuning(enabled, [ch]):
+            with QSignalBlocker(self.groups):
+                item.setCheckState(CHECKED if ch.enabled else Qt.CheckState.Unchecked)
+
+    def set_tuning(self, enabled, channels=None):
+        p = self.project
+        settings = p.settings.copy()
+        for c in self.selected_channels() if channels is None else channels:
+            settings[c.name] = replace(settings.get(c.name, ChannelSetting()), enabled=enabled)
+        return self.preview(p, p.ports, self.targets, self.larger, settings)
+
+    def change_larger(self, enabled):
+        p = self.project
+        if not self.preview(p, p.ports, self.targets, enabled, p.settings):
+            self.larger_box.setChecked(self.larger)
+
+    def conditions(self):
+        if self.project:
+            self.open_editor()
+            return
+        dialog = Conditions(self, self.targets, self.larger)
+        if dialog.exec():
+            self.targets, self.larger = dialog.targets, dialog.larger.isChecked()
+            self.preferred_targets = self.targets
+            self.statusBar().showMessage(f"다음 분석에 적용할 목표  ·  {self.target_text()}")
+
+    def open_editor(self, common=False):
+        channels = self.selected_channels()
+        if self.editor or not (common or channels):
+            return
+        if not common and self.current not in channels:
+            # Ctrl+click can leave the plot focused on a deselected row.
+            index = self.project.channels.index(channels[0])
+            self.groups.setCurrentCell(index, 0, QItemSelectionModel.SelectionFlag.NoUpdate)
+        self.edit_common = common
+        title = (
+            "공통 목표"
+            if common
+            else (self.current.name if len(channels) == 1 else f"선택 {len(channels)}개 목표")
+        )
+        goals = self.targets if common else self.current.targets
+        self.editor, layout = page(8, "bar")
+        self.side.addWidget(self.editor)
+        heading = label(title, "accent")
+        heading.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        heading.setToolTip(title)
+        hz = self.project.network.hz
+        layout.addLayout(row(heading, label(f"{hz[0] / 1e6:.10g} ~ {hz[-1] / 1e6:.10g} MHz", "note")))
+        self.goal_fields = GoalFields(goals)
+        layout.addLayout(self.goal_fields)
+        self.apply_goal = button("적용", self.apply_editor, True)
+        self.cancel_goal = button("취소", self.close_editor)
+        layout.addLayout(
+            row(label("1%↓  3% 미만 최소화", "note"), None, self.apply_goal, self.cancel_goal)
+        )
+        QShortcut(
+            QKeySequence("Escape"),
+            self.editor,
+            self.close_editor,
+            context=Qt.ShortcutContext.WidgetWithChildrenShortcut,
+        )
+        self.channel_bar.hide()
+        self.goal_tools.hide()
+        self.groups.setEnabled(False)
+        self.notes.hide()
+        self.removal_alert.hide()
+        self.refresh_total()
+        first = self.goal_fields.entries[0][2]
+        first.setFocus()
+        first.selectAll()
+
+    def close_editor(self):
+        if not self.editor:
+            return
+        self.editor.hide()
+        self.editor.deleteLater()
+        self.editor = None
+        self.channel_bar.show()
+        self.goal_tools.show()
+        self.groups.setEnabled(True)
+        self.notes.show()
+        self.groups.setFocus()
+        self.refresh_total()
+
+    def apply_editor(self):
+        try:
+            goals = self.goal_fields.read(self.project.network.hz)
+        except ValueError as exc:
+            self.error(exc)
+            return
+        if self.set_goals(goals, self.edit_common):
+            self.close_editor()
+
+    def set_goals(self, goals, common=False):
+        p = self.project
+        settings = p.settings.copy()
+        if not common:
+            for c in self.selected_channels():
+                settings[c.name] = replace(settings.get(c.name, ChannelSetting()), targets=goals)
+        applied = self.preview(p, p.ports, goals if common else self.targets, self.larger, settings)
+        if applied and common:
+            self.preferred_targets = goals
+        return applied
+
+    def tune(self):
+        p = self.project
+        if p and not self.editor and p.active_channels and self.discard():
+            self.calculate(p, p.ports, self.targets, self.larger)
 
     def performance(self):
         dialog = Performance(self, self.engine, self.project)
@@ -586,9 +769,9 @@ class Window(QMainWindow):
     def target_text(self):
         return target_text(self.targets)
 
-    def calculate(self, p, ports, targets, larger, settings=None):
+    def calculate(self, p, ports, targets, larger):
         def task():
-            p.calculate(ports, targets, larger, self.engine, settings=settings)
+            p.calculate(ports, targets, larger, self.engine)
             return p
 
         self.run_job(
@@ -599,8 +782,10 @@ class Window(QMainWindow):
 
     def show_project(self, project):
         previous = self.current.name if project is self.project and self.current else None
+        self.close_editor()
         self.project = project
         self.targets, self.larger = project.targets, project.larger
+        self.larger_box.setChecked(self.larger)
         self.dirty = False
         self.set_ready(True)
         self.show_device(project.processing)
@@ -619,23 +804,28 @@ class Window(QMainWindow):
             )
             + "끄면 표에서 선택한 목표 주파수 주변만 확대합니다. 0 Hz는 로그 축에 표시하지 않습니다."
         )
-        self.groups.blockSignals(True)
-        self.groups.setRowCount(0)
-        self.groups.setRowCount(len(project.channels))
-        self.query.blockSignals(True)
-        self.query.clear()
-        self.query.blockSignals(False)
-        self.right.setEnabled(True)
-        if not previous:
-            self.freq.blockSignals(True)
-            self.freq.clear()
-            self.freq.blockSignals(False)
-        self.groups.blockSignals(False)
-        self.current = None
         index = next((i for i, c in enumerate(project.channels) if c.name == previous), 0)
-        self.groups.setCurrentCell(index, 0)
+        with QSignalBlocker(self.groups):
+            names = [c.name for c in project.channels]
+            if not previous or names != getattr(self, "channel_names", []):
+                self.channel_names = names
+                self.groups.setRowCount(0)
+                self.groups.setRowCount(len(names))
+                self.groups.setCurrentCell(index, 0)
+                with QSignalBlocker(self.query):
+                    self.query.clear()
+                self.right.setEnabled(True)
+                with QSignalBlocker(self.freq):
+                    self.freq.clear()
+        self.groups.setColumnHidden(2, project.preview)
+        self.groups.horizontalHeaderItem(3).setText("상태" if project.preview else "제거")
+        if not previous and project.preview:
+            self.wide.setChecked(True)
+            self.widen_sweep(True)
         self.visual.setCurrentIndex(0)
         self.detail.setCurrentIndex(0)
+        self.choose_channel(index)
+        self.selection_changed()
         self.refresh_total()
         excluded = (
             f" (미선택 NET 소속 {project.unselected_count:,}개)" if project.unselected_count else ""
@@ -651,14 +841,32 @@ class Window(QMainWindow):
         mhz = self.freq.currentData()
         k = next((j for j, t in enumerate(c.targets) if t.mhz == mhz), 0)
         target = c.targets[k]
-        tip = target_text(c.targets) if c.enabled else "PI 조정 제외 · 원본 유지"
+        custom = c.name in self.project.settings and self.project.settings[c.name].targets
+        tip = ("개별 목표  " if custom else "공통 목표  ") + target_text(c.targets)
+        if not c.enabled:
+            tip += "\nPI 조정 제외 · 원본 유지"
         goal = "1%↓" if target.minimize else f"≤{target.percent:.10g}%"
-        caption = f"{target.mhz:.10g} MHz" + (f"  {goal}" if c.enabled else "")
-        cell(self.groups, i, 0, f"{c.name}\n{caption}", left=True, tip=f"{c.name}\n{c.reason or tip}")
+        caption = f"{target.mhz:.10g} MHz  {goal}"
+        item = self.groups.item(i, 0) or cell(self.groups, i, 0, "", left=True)
+        item.setText(c.name + ("  ·  개별" if custom else "") + "\n" + caption)
+        item.setToolTip(f"{c.name}\n{c.reason or tip}\n체크로 튜닝 선택 · 더블클릭으로 목표 편집")
+        item.setCheckState(CHECKED if c.enabled else Qt.CheckState.Unchecked)
         if not c.enabled:
             cell(self.groups, i, 1, "—" if c.reason else f"{c.initial[k]:.2f}", MUTED)
             cell(self.groups, i, 2, "—", MUTED)
             cell(self.groups, i, 3, "제외", MUTED, tip=tip)
+            return
+        if c.preview:
+            cell(
+                self.groups,
+                i,
+                1,
+                "—" if c.reason else target.display(c.initial[k], 2),
+                GREEN if target.accepts(c.initial[k]) else AMBER,
+                tip=c.reason or tip,
+            )
+            cell(self.groups, i, 2, "—", MUTED)
+            cell(self.groups, i, 3, "확인" if c.reason else "대기", MUTED, tip=c.reason or tip)
             return
         for j, val in enumerate((c.initial[k], c.predicted[k])):
             cell(
@@ -683,19 +891,33 @@ class Window(QMainWindow):
         active = p.active_channels
         pending = sum(not c.met for c in active)
         excluded = len(p.channels) - len(active)
-        self.summary.setText(
-            f"예상 충족  {len(active) - pending} / {len(active)}" if active else "조정 대상 없음"
-        )
-        self.compare_btn.setEnabled(bool(active))
+        if not active:
+            self.summary.setText("조정 대상 없음")
+        elif p.preview:
+            self.summary.setText(f"튜닝 대상  {len(active)} / {len(p.channels)}")
+        else:
+            self.summary.setText(f"예상 충족  {len(active) - pending} / {len(active)}")
         count = len(p.removed)
-        self.total.setText(f"추가 제거  {count:,}개")
-        self.save_btn.setEnabled(count > 0)
+        self.total.setText("원본 PI  ·  튜닝 전" if p.preview else f"추가 제거  {count:,}개")
+        for control, action, enabled in (
+            (self.save_btn, self.save_action, count > 0),
+            (self.compare_btn, self.compare_action, bool(active) and not p.preview),
+            (self.tune_btn, self.tune_action, bool(active)),
+        ):
+            control.setEnabled(enabled and not self.editor)
+            action.setEnabled(control.isEnabled())
         issues = p.issues()
         self.report_btn.setText(f"검토 보고서 ({len(issues)})" if issues else "검토 보고서")
         warnings = p.removal_warnings
-        self.removal_alert.setVisible(bool(warnings))
+        self.removal_alert.setVisible(bool(warnings) and not self.editor)
         self.removal_alert.setText(f"대량·전량 제거 경고 {len(warnings)}건  ·  보고서 확인")
         self.removal_alert.setToolTip("\n".join(warnings))
+        if p.preview:
+            self.notes.setText(
+                "행 선택은 목표 편집용입니다. 체크한 채널만 튜닝합니다.\nCtrl·Shift로 여러 행 선택  ·  더블클릭으로 목표 편집"
+            )
+            self.notes.setToolTip("")
+            return
         rule = "채널별 목표 기준" + (
             " (1%는 3% 미만)" if any(t.minimize for c in active for t in c.targets) else ""
         )
@@ -729,14 +951,22 @@ class Window(QMainWindow):
         if not self.project:
             return
         visible = []
+        selection = self.groups.selectionModel()
+        flags = QItemSelectionModel.SelectionFlag
         for i, c in enumerate(self.project.channels):
             keep = text.casefold() in c.name.casefold()
+            # Qt also selects hidden rows on Ctrl+A. Never restore them with the filter.
+            if keep and self.groups.isRowHidden(i):
+                selection.select(self.groups.model().index(i, 0), flags.Deselect | flags.Rows)
             self.groups.setRowHidden(i, not keep)
             if keep:
                 visible.append(i)
         if visible and self.groups.currentRow() not in visible:
             self.groups.setCurrentCell(visible[0], 0)
+        elif visible and not self.selected_channels():
+            self.groups.selectRow(self.groups.currentRow())
         self.right.setEnabled(bool(visible))
+        self.selection_changed()
 
     def choose_channel(self, index, *_):
         if index < 0 or not self.project:
@@ -753,10 +983,10 @@ class Window(QMainWindow):
             target_text(c.targets) if c.enabled else "PI 조정 제외 · 원본 확인용 주파수"
         )
         self.freq.blockSignals(False)
-        self.keep_btn.setEnabled(c.enabled)
-        self.restore_btn.setEnabled(c.enabled)
-        self.only_removed.setEnabled(c.enabled)
-        if not c.enabled:
+        self.keep_btn.setEnabled(c.tuned)
+        self.restore_btn.setEnabled(c.tuned)
+        self.only_removed.setEnabled(c.tuned)
+        if not c.tuned:
             self.only_removed.setChecked(False)
         self.channel_title.setText(c.name)
         self.channel_title.setToolTip(c.name)
@@ -794,15 +1024,17 @@ class Window(QMainWindow):
             measured = f"   재해석 {display(actual[1][k])}% {status}"
         elif self.project.actual:
             measured = "   재해석 미포함"
-        if c.enabled:
+        if c.tuned:
             self.result.setText(
                 c.reason or f"편차  {display(c.initial[k])}%  →  {display(c.predicted[k])}%" + measured
             )
         else:
-            self.result.setText("PI 조정 제외  ·  " + (c.reason or f"원본 편차 {c.initial[k]:.3f}%"))
+            prefix = "" if c.enabled else "PI 조정 제외  ·  "
+            self.result.setText(prefix + (c.reason or f"원본 편차 {c.initial[k]:.3f}%"))
         t = self.sites
-        t.setColumnHidden(3, not c.enabled)
-        t.setColumnHidden(4, not c.enabled)
+        t.setColumnHidden(3, not c.tuned)
+        t.setColumnHidden(4, not c.tuned)
+        t.horizontalHeaderItem(5).setText("장착 → 잔여" if c.tuned else "원본 장착")
         t.setColumnHidden(6, actual is None)
         t.setRowCount(len(c.rails))
         for i, r in enumerate(c.rails):
@@ -814,12 +1046,22 @@ class Window(QMainWindow):
             cell(t, i, 2, f"{a:.3f}", AMBER if c.before[i, k] == max(c.before[:, k]) else "")
             cell(t, i, 3, f"{b:.3f}", AMBER if c.after[i, k] == max(c.after[:, k]) else "")
             cell(t, i, 4, f"{b - a:+.3f}", MUTED if a == b else "")
-            cell(t, i, 5, f"{r.count} → {r.count - len(r.branches.keys() & c.removed)}")
+            cell(
+                t,
+                i,
+                5,
+                f"{r.count} → {r.count - len(r.branches.keys() & c.removed)}" if c.tuned else r.count,
+            )
             cell(t, i, 6, f"{actual[0][i, k] * 1000:.3f}" if actual else "—")
             cell(t, i, 7, port.net, left=True, tip=r.reason or port.net)
-        if not c.enabled:
+        if not c.tuned:
             self.explain.setText(
-                "원본 장착 상태를 유지합니다. 채널별 목표 설정에서 조정을 켤 수 있습니다."
+                f"원본 평균 {c.before[:, k].mean() * 1000:.3f} mΩ  ·  "
+                + (
+                    "왼쪽에서 목표를 확인하고 튜닝을 실행하세요."
+                    if c.enabled
+                    else "튜닝 제외 · 원본 장착 상태를 유지합니다."
+                )
             )
             return
         self.explain.setText(
@@ -914,6 +1156,10 @@ class Window(QMainWindow):
     def populate_caps(self, *_):
         if not self.project or not self.current:
             return
+        # Defer thousands of table cells while browsing PI curves.
+        if self.detail.currentIndex() != 1:
+            self.caps.setRowCount(0)
+            return
         ch = self.current
         site = self.cap_site.currentData()
         q = self.cap_query.text().casefold()
@@ -946,8 +1192,10 @@ class Window(QMainWindow):
                 item.setText("—")
                 item.setToolTip(
                     "이미 비활성 상태이거나 모델·좌표·잔여 수량을 확인해야 합니다."
-                    if ch.enabled
-                    else "PI 조정 제외 · 원본 유지"
+                    if ch.tuned
+                    else (
+                        "튜닝 실행 후 선택할 수 있습니다." if ch.enabled else "PI 조정 제외 · 원본 유지"
+                    )
                 )
             model = self.project.models.get(c.part)
             state = (
@@ -968,10 +1216,10 @@ class Window(QMainWindow):
         t.blockSignals(False)
 
     def pick_cap(self, ref):
-        self.detail.setCurrentIndex(1)
         self.cap_site.setCurrentIndex(self.map_site.currentIndex())
         self.cap_query.clear()
         self.only_removed.setChecked(False)
+        self.detail.setCurrentIndex(1)
         for i in range(self.caps.rowCount()):
             if self.caps.item(i, 2).text() == ref:
                 self.caps.setCurrentCell(i, 2)
@@ -998,13 +1246,15 @@ class Window(QMainWindow):
     def toggle_cap(self, ref):
         if not self.current.enabled:
             self.statusBar().showMessage("PI 조정에서 제외한 채널입니다. 원본 장착 상태를 유지합니다.")
+        elif self.current.preview:
+            self.statusBar().showMessage("튜닝을 실행한 뒤 제거 목록을 수정하세요.")
         elif ref in self.current.eligible:
             self.set_channel(self.current.removed ^ {ref})
         else:
             self.statusBar().showMessage(f"{ref} · 비활성, 모델, 거리 또는 잔여 수량 확인이 필요합니다.")
 
     def set_channel(self, refs):
-        if not self.current.enabled or self.current.removed == refs:
+        if not self.current.tuned or self.current.removed == refs:
             return
         try:
             self.current.set_removed(refs)
@@ -1016,15 +1266,19 @@ class Window(QMainWindow):
                 self.show_device(self.project.processing)
                 self.statusBar().showMessage("선택이 바뀌어 이전 재해석 비교를 해제했습니다.")
             self.dirty = True
-            self.group_row(self.groups.currentRow(), self.current)
+            with QSignalBlocker(self.groups):
+                self.group_row(self.groups.currentRow(), self.current)
             self.refresh_total()
             self.refresh_sites()
             self.map.update()
         self.populate_caps()
 
     def compare(self):
+        if self.project.preview or self.editor:
+            self.error("목표를 적용하고 튜닝을 실행한 뒤 재해석 결과를 비교하세요.")
+            return
         if not self.project.active_channels:
-            self.error("채널별 목표 설정에서 조정할 채널을 선택하세요.")
+            self.error("왼쪽의 채널 목록에서 튜닝할 채널을 체크하세요.")
             return
         filename = QFileDialog.getOpenFileName(
             self, "재해석 결과 열기", str(self.project.board.path.parent), TS_FILTER
@@ -1070,6 +1324,9 @@ class Window(QMainWindow):
 
     def save(self):
         project = self.project
+        if self.editor:
+            self.error("목표 편집을 마친 뒤 저장하세요.")
+            return
         refs = project.removed
         if not refs:
             self.error("제거 선택이 없습니다. 원본을 그대로 사용할 수 있습니다.")
@@ -1189,16 +1446,20 @@ def main():
         project.calculate(project.ports, (Target(100, 1),), True)
         if len(project.removed) != 11 or not all(c.met for c in project.channels):
             return 4
-        dialog = Conditions(window, window.targets, True, network.hz, ports=project.ports)
-        dialog.grid.item(0, 0).setCheckState(Qt.CheckState.Unchecked)
-        dialog.grid.setCurrentCell(1, 1)
-        dialog.set_override((Target(50, 0.5),))
-        dialog.accept()
-        project.calculate(project.ports, dialog.targets, True, settings=dialog.settings)
-        window.show_project(project)
+        window.preview(project, project.ports, window.targets, True, {})
+        window.groups.item(0, 0).setCheckState(Qt.CheckState.Unchecked)
         window.groups.setCurrentCell(1, 0)
-        if project.channels[0].eligible or window.freq.currentData() != 50 or len(project.removed) != 1:
+        window.open_editor()
+        _, mhz, limit = window.goal_fields.entries[0]
+        mhz.setValue(50)
+        limit.setValue(0.5)
+        window.apply_editor()
+        if not project.preview or project.removed or project.channels[0].enabled:
             return 5
+        project.calculate(project.ports, project.targets, project.larger)
+        window.show_project(project)
+        if project.channels[0].eligible or window.freq.currentData() != 50 or len(project.removed) != 1:
+            return 6
         return 0
     window.show()
     return app.exec()

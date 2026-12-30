@@ -31,6 +31,7 @@ class Project:
         self.warnings = [*self.board.warnings, *self.network.warnings, *issues]
         self.settings: dict[str, ChannelSetting] = {}
         self.channels = []
+        self.preview = True
         self.actual = None
         self.measured = {}
         if (
@@ -60,9 +61,22 @@ class Project:
         )
         return project
 
-    def calculate(self, ports, targets: tuple[Target, ...], larger, engine=None, *, settings=None):
+    def calculate(
+        self, ports, targets: tuple[Target, ...], larger, engine=None, *, settings=None, preview=False
+    ):
         settings = self.settings if settings is None else settings.copy()
-        channels = plan(self.board, self.network, ports, targets, self.models, larger, engine, settings)
+        channels = plan(
+            self.board,
+            self.network,
+            ports,
+            targets,
+            self.models,
+            larger,
+            engine,
+            settings,
+            preview=preview,
+        )
+        self.preview = preview
         self.settings = settings
         self.ports, self.targets, self.larger, self.channels = ports, targets, larger, channels
         self.clear_actual()
@@ -76,6 +90,8 @@ class Project:
         self.measured = {}
 
     def compare(self, network, ports):
+        if self.preview:
+            raise ValueError("튜닝 실행 후 재해석 결과를 비교하세요.")
         active = self.active_channels
         nets = {r.port.net for c in active for r in c.rails}
         selected = [p for p in ports if p.dut and p.net in nets]
@@ -191,6 +207,10 @@ def report(project: Project):
             "평면 전류와 변경 후 상호 결합은 재해석하지 않습니다.</p>"
         ),
     ]
+    if project.preview:
+        res.append(
+            "<p><b>튜닝 전 · 원본 PI 및 설정만 표시합니다. 제거 후보를 계산하지 않았습니다.</b></p>"
+        )
     if excluded:
         res.append(f"<p>PI 조정 제외 · 원본 유지　{escape(', '.join(excluded))}</p>")
     if project.unselected_count:
@@ -230,17 +250,17 @@ def report(project: Project):
     for ch in active:
         ref = project.measured.get(ch.name)
         for j, t in enumerate(ch.targets):
-            status = ch.reason or ("예상 충족" if t.accepts(ch.predicted[j]) else "미달")
+            status = "튜닝 전" if ch.preview else ("예상 충족" if t.accepts(ch.predicted[j]) else "미달")
             summaries.append(
                 [
                     ch.name,
                     f"{t.mhz:.10g}",
                     t.label if t.minimize else f"{t.percent:.10g}",
                     "—" if ch.reason else t.display(ch.initial[j]),
-                    "—" if ch.reason else t.display(ch.predicted[j]),
+                    "—" if ch.reason or ch.preview else t.display(ch.predicted[j]),
                     t.display(ref[1][j]) if ref and not ch.reason else "—",
                     len(ch.removed),
-                    status,
+                    ch.reason or status,
                 ]
             )
             if ref:
@@ -262,7 +282,7 @@ def report(project: Project):
                         project.rows[p.index].side or "수동",
                         f"{t.mhz:.10g}",
                         f"{ch.before[i, j] * 1000:.4f}",
-                        f"{ch.after[i, j] * 1000:.4f}",
+                        "—" if ch.preview else f"{ch.after[i, j] * 1000:.4f}",
                         f"{ref[0][i, j] * 1000:.4f}" if ref else "—",
                         r.count,
                         r.count - len(r.branches.keys() & ch.removed),

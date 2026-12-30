@@ -142,38 +142,40 @@ def test_dotted_names_keep_every_part_and_two_spd_drop(window, monkeypatch, tmp_
     assert seen[1] == (tmp_path / "first.spd", tmp_path / "sweep.S12P")
 
 
-def test_async_load_with_out_of_range_target(window, monkeypatch):
-    messages = []
-    monkeypatch.setattr(window, "error", messages.append)
-    monkeypatch.setattr(QMessageBox, "warning", lambda parent, title, text: messages.append(text))
-
-    def use_default(d):
-        d.accept()
-        return d.result()
-
-    def correct_target(d):
-        d.accept()
-        assert not d.result()
-        d.entries[0][1].setValue(100)
-        return use_default(d)
-
-    monkeypatch.setattr(PortDialog, "exec", use_default)
-    monkeypatch.setattr(Conditions, "exec", correct_target)
-    window.targets = (Target(99999, 5),)
+def test_async_load_previews_original_without_goals_or_search(window, monkeypatch):
+    monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
+    monkeypatch.setattr(Conditions, "exec", lambda d: pytest.fail("unexpected target prompt"))
+    window.preferred_targets = (Target(99999, 5),)
     window.query.setText("missing")
     old = window.project
-    window.demo()
-    finish_jobs(window)
-    assert window.job is None and window.project is not old
+    with monkeypatch.context() as patch:
+        patch.setattr("pi_adjust.planner.recommend", lambda *a: pytest.fail("unexpected search"))
+        patch.setattr("pi_adjust.spice.Model.impedance", lambda *a: pytest.fail("unexpected SPICE"))
+        window.demo()
+        finish_jobs(window)
+    p = window.project
+    assert p is not old and p.preview and window.editor is None
     assert window.current.name == "VCORE" and window.right.isEnabled()
-    assert window.targets == (Target(100, 5),)
-    assert len(messages) == 1 and "입력 범위" in messages[0]
+    assert window.targets == (Target(100, 5),) and "입력 범위" in window.statusBar().currentMessage()
+    assert "17.673%" in window.result.text() and window.sites.isColumnHidden(3)
+    assert window.wide.isChecked() and not window.sweep.focus and not window.sweep.grab().isNull()
+    assert not p.removed and not window.current.eligible and not window.save_action.isEnabled()
+    assert "튜닝 전" in report(p) and "예상 충족" not in report(p)
+    assert not window.caps.rowCount()
+    window.detail.setCurrentIndex(1)
+    assert window.caps.rowCount() and window.caps.item(0, 0).text() == "—"
+    window.tune_btn.click()
+    finish_jobs(window)
+    assert not p.preview and len(p.removed) == 10 and window.save_btn.isEnabled()
+    assert not window.sites.isColumnHidden(3)
+    window.detail.setCurrentIndex(1)
+    assert window.caps.item(0, 0).checkState() == CHECKED
 
 
 def test_conditions_and_tabs(app, window):
     w = window
     d = Conditions(w, w.targets, False)
-    for check, f, v in d.entries[1:]:
+    for check, f, v in d.fields.entries[1:]:
         check.setChecked(True)
         assert f.isEnabled() and v.isEnabled()
     d.accept()
@@ -195,63 +197,104 @@ def test_conditions_and_tabs(app, window):
     assert w.current.name == "VCORE"
 
 
-def test_channel_setup_before_search_and_reenable(app, window, monkeypatch):
-    w = window
-    p = w.project
-    messages = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: messages.append(a[-1]))
-    monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
-
-    def configure(d):
-        d.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-        d.show()
-        app.processEvents()
-        if not d.names:
-            assert "VIO" in d.windowTitle() and not d.larger.isVisible()
-            d.entries[0][1].setValue(2000)
-            d.accept()
-            assert not d.result() and "입력 범위" in messages[-1]
-            d.entries[0][1].setValue(50)
-            d.entries[0][2].setValue(0.5)
-        else:
-            assert not d.settings["VIO"].targets and d.settings["VCORE"].enabled
-            rect = d.grid.visualItemRect(d.grid.item(0, 0))
-            point = rect.center()
-            point.setX(rect.left() + 11)
-            QTest.mouseClick(d.grid.viewport(), Qt.MouseButton.LeftButton, pos=point)
-            assert not d.edit_goal.isEnabled() and "원본 유지" in d.grid.item(0, 3).text()
-            d.grid.setCurrentCell(1, 1)
-            d.edit_goal.click()
-            assert d.grid.item(1, 2).text() == "개별" and d.reset_goal.isEnabled()
-            d.entries[0][2].setValue(6)
-            assert "50 MHz ≤ 0.5%" in d.grid.item(1, 3).text()
-            d.larger.setChecked(True)
-        d.accept()
-        return d.result()
-
-    monkeypatch.setattr(Conditions, "exec", configure)
-    w.demo()
+def test_inline_goals_and_tuning_use_the_checked_row(app, window, monkeypatch):
+    w, p = window, window.project
+    errors = []
+    monkeypatch.setattr(w, "error", lambda msg: errors.append(str(msg)))
+    w.groups.setCurrentCell(1, 0)
+    rect = w.groups.visualItemRect(w.groups.item(0, 0))
+    point = rect.center()
+    point.setX(rect.left() + 11)
+    QTest.mouseClick(w.groups.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert p.preview and not p.removed and not p.channels[0].enabled and p.channels[1].enabled
+    assert w.groups.item(0, 3).text() == "제외" and w.groups.item(0, 2).text() == "—"
+    w.groups.selectRow(1)
+    w.target_button.click()
+    w.resize(900, 600)
+    app.processEvents()
+    assert w.editor.isVisible() and w.sweep.isVisible() and not w.tune_action.isEnabled()
+    assert (
+        w.editor.mapTo(w, w.editor.rect().bottomRight()).x()
+        < w.sweep.mapTo(w, w.sweep.rect().topLeft()).x()
+    )
+    first, second, _ = w.goal_fields.entries
+    first[1].setValue(2000)
+    w.apply_goal.click()
+    assert "입력 범위" in errors[-1] and w.editor
+    first[1].setValue(50)
+    second[0].click()
+    w.apply_goal.click()
+    assert len(errors) == 2 and w.editor and "VIO" not in p.settings
+    second[0].click()
+    first[2].setValue(0.5)
+    w.apply_goal.click()
+    assert not w.editor and p.preview and p.channels[1].targets == (Target(50, 0.5),)
+    assert w.current.name == "VIO" and w.freq.currentData() == 50
+    w.larger_box.click()
+    w.tune_btn.click()
     finish_jobs(w)
-    assert w.project is not p and w.targets == (Target(100, 6),)
-    core, io = w.project.channels
-    assert not core.enabled and io.targets == (Target(50, 0.5),)
-    assert "제외" in w.groups.item(0, 3).text() and w.groups.item(0, 2).text() == "—"
-    assert "0 / 1" in w.summary.text() and w.sites.isColumnHidden(3)
-    assert w.sweep.channel is core and not w.restore_btn.isEnabled()
+    core, io = p.channels
+    assert not p.preview and p.larger and p.removed == io.removed and len(io.removed) == 1
+    assert "0 / 1" in w.summary.text()
+    w.groups.setCurrentCell(0, 0)
+    assert w.sweep.channel is core and not w.restore_btn.isEnabled() and w.sites.isColumnHidden(3)
     w.map.toggle.emit("C1/0")
     w.set_channel({"C1/0"})
-    assert not w.dirty and w.project.removed == io.removed and len(io.removed) == 1
-    d = Conditions(
-        w, w.targets, True, w.project.network.hz, ports=w.project.ports, settings=w.project.settings
-    )
-    d.check_all(Qt.CheckState.Unchecked)
-    d.check_all(CHECKED)
-    d.grid.setCurrentCell(1, 1)
-    assert d.settings["VIO"].targets == io.targets
-    d.reset_goal.click()
-    assert "공통" == d.grid.item(1, 2).text() and "≤ 6%" in d.grid.item(1, 3).text()
-    d.accept()
-    assert not d.settings and w.project.settings["VIO"].targets == io.targets
+    assert not w.dirty and p.removed == io.removed
+
+
+def test_inline_editor_matches_plot_after_ctrl_deselect(window):
+    w = window
+    rect = w.groups.visualItemRect(w.groups.item(1, 0))
+    for _ in range(2):
+        QTest.mouseClick(
+            w.groups.viewport(),
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+            rect.center(),
+        )
+    assert [c.name for c in w.selected_channels()] == ["VCORE"]
+    w.target_button.click()
+    assert w.sweep.channel.name == "VCORE"
+    assert w.goal_fields.goals() == w.current.targets
+
+
+def test_bulk_goals_and_filtered_tuning(window):
+    w, p = window, window.project
+    w.groups.setFocus()
+    QTest.keyClick(w.groups, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
+    assert {c.name for c in w.selected_channels()} == {"VIO", "VCORE"}
+    w.target_button.click()
+    w.goal_fields.minimize[0].click()
+    second = w.goal_fields.entries[1]
+    second[0].click()
+    second[1].setValue(10)
+    second[2].setValue(10)
+    w.apply_goal.click()
+    goals = (Target(100, 1), Target(10, 10))
+    assert p.preview and all(c.targets == goals for c in p.channels)
+    w.common_button.click()
+    w.goal_fields.entries[0][2].setValue(6)
+    w.apply_goal.click()
+    assert w.targets == (Target(100, 6),) and all(c.targets == goals for c in p.channels)
+    w.query.setText("VIO")
+    w.select_all.click()
+    assert [c.name for c in w.selected_channels()] == ["VIO"]
+    w.disable_rows.click()
+    assert w.query.text() == "VIO" and p.channels[0].enabled and not p.channels[1].enabled
+    assert p.settings["VIO"].targets == goals
+    assert "개별" in w.groups.item(1, 0).text() and "1%↓" in w.groups.item(1, 0).text()
+    w.enable_rows.click()
+    assert p.channels[1].targets == goals and p.channels[1].enabled
+    w.reset_goal.click()
+    assert p.channels[1].targets == w.targets and p.channels[0].targets == goals
+    assert "VIO" not in p.settings
+    w.query.clear()
+    assert [c.name for c in w.selected_channels()] == ["VIO"]
+    w.target_button.click()
+    w.goal_fields.entries[0][2].setValue(9)
+    w.cancel_goal.click()
+    assert p.channels[1].targets == w.targets and w.editor is None
 
 
 def test_switch_channel_frequency_partial_results_and_save(window, monkeypatch, tmp_path):
@@ -284,27 +327,37 @@ def test_switch_channel_frequency_partial_results_and_save(window, monkeypatch, 
     assert "1% 최소화" in messages[0] and "50 MHz ≤ 0.5%" in messages[0]
 
 
-def test_unused_common_goal_cannot_block_a_narrow_sweep(window, monkeypatch):
-    p = window.project
-    network = p.network
-    p = Project(p.board, replace(network, hz=network.hz[:1], z=network.z[:1]))
-    only = p.network.hz[0] / 1e6
-    goals = (Target(only, 7),)
-    d = Conditions(window, window.targets, False, p.network.hz, ports=p.ports)
-    messages = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: messages.append(a[-1]))
-    d.set_override(goals)
-    d.grid.setCurrentCell(1, 1)
-    d.set_override(goals)
-    d.reset_goal.click()
-    d.accept()
-    assert not d.result() and "입력 범위" in messages[-1]
-    d.grid.item(1, 0).setCheckState(Qt.CheckState.Unchecked)
-    d.accept()
-    assert d.result()
-    p.calculate(p.ports, d.targets, False, settings=d.settings)
-    assert p.channels[0].targets == goals and p.channels[1].targets[0].mhz == only
-    assert not p.channels[1].enabled
+@pytest.mark.parametrize("hz", [1_000_012.3456, 50])
+def test_load_narrow_sweep_and_zero_only(window, monkeypatch, hz):
+    w = window
+    board, network = w.project.board, w.project.network
+    errors = []
+    monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
+    monkeypatch.setattr(w, "error", lambda msg: errors.append(str(msg)))
+    single = replace(network, hz=network.hz[:1] * 0 + hz, z=network.z[:1])
+    p = Project(board, single)
+    w.loaded(p)
+    only = single.hz[0] / 1e6
+    assert p.preview and w.targets == (Target(only, 5),)
+    w.open_editor()
+    w.goal_fields.entries[0][2].setValue(7)
+    w.apply_goal.click()
+    assert p.channels[0].targets == (Target(only, 7),) and not errors
+    w.loaded(Project(board, replace(single, hz=single.hz * 0)))
+    assert w.project is p and "양의 주파수" in errors[-1]
+
+
+def test_partial_range_preserves_common_goals_for_next_file(window, monkeypatch):
+    w = window
+    board, network = w.project.board, w.project.network
+    monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
+    common = (Target(100, 1), Target(50, 10))
+    assert w.set_goals(common, common=True)
+    single = replace(network, hz=network.hz[:1] * 0 + 1e8, z=network.z[:1])
+    w.loaded(Project(board, single))
+    assert w.targets == common[:1]
+    w.loaded(Project(board, network))
+    assert w.targets == common
 
 
 def test_distinct_channel_frequencies_keep_input_precision(window):
@@ -324,36 +377,34 @@ def test_all_excluded_cancel_and_reopen(window, monkeypatch):
     w.set_channel(set())
     p.compare(p.network, p.ports)
 
-    def disable(d):
-        d.check_all(Qt.CheckState.Unchecked)
-        d.accept()
-        return d.result()
-
-    monkeypatch.setattr(Conditions, "exec", disable)
+    w.select_all.click()
     monkeypatch.setattr(w, "confirm", lambda *a: False)
-    w.conditions()
+    w.disable_rows.click()
     assert w.dirty and p.actual and not p.settings and not w.job
+    w.groups.item(0, 0).setCheckState(Qt.CheckState.Unchecked)
+    assert w.groups.item(0, 0).checkState() == CHECKED and not p.preview
     monkeypatch.setattr(w, "confirm", lambda *a: True)
-    w.conditions()
-    finish_jobs(w)
+    w.disable_rows.click()
     assert not p.active_channels and not p.actual and not p.removed
     assert not w.save_btn.isEnabled() and not w.compare_btn.isEnabled()
+    assert not w.tune_btn.isEnabled() and not w.tune_action.isEnabled()
     assert "조정 대상 없음" in w.summary.text() and "예상 충족" not in w.notes.text()
     assert "조정 대상 없음" in report(p) and "미달" not in report(p)
-    monkeypatch.setattr(Conditions, "exec", lambda d: d.accept() or d.result())
+    with pytest.raises(ValueError, match="튜닝 실행"):
+        p.compare(p.network, p.ports)
     monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
     w.demo()
     finish_jobs(w)
-    assert len(w.project.active_channels) == 2 and len(w.project.removed) == 10
+    assert len(w.project.active_channels) == 2 and not w.project.removed and w.project.preview
 
 
 def test_minimize_controls_and_mixed_goals(app, window):
-    dialog = Conditions(window, window.targets, False, window.project.network.hz)
+    dialog = Conditions(window, window.targets, False)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     dialog.show()
     app.processEvents()
-    mode, second, third = dialog.minimize
-    first = dialog.entries[0][2]
+    mode, second, third = dialog.fields.minimize
+    first = dialog.fields.entries[0][2]
     assert first.value() == 5 and not mode.isChecked()
     assert not second.isEnabled() and not third.isEnabled()
     first.setValue(7)
@@ -361,10 +412,10 @@ def test_minimize_controls_and_mixed_goals(app, window):
     assert mode.isChecked() and first.value() == 1
     mode.click()
     assert first.value() == 7
-    dialog.entries[1][0].setChecked(True)
+    dialog.fields.entries[1][0].setChecked(True)
     assert second.isEnabled()
     second.setChecked(True)
-    assert dialog.entries[1][2].value() == 1
+    assert dialog.fields.entries[1][2].value() == 1
     first.selectAll()
     QTest.keyClicks(first, "1.000")
     assert mode.isChecked()
@@ -373,9 +424,9 @@ def test_minimize_controls_and_mixed_goals(app, window):
     dialog.accept()
     assert dialog.targets == (Target(100, 5), Target(50, 1))
     restored = Conditions(window, dialog.targets, False)
-    assert restored.minimize[1].isChecked()
-    restored.minimize[1].click()
-    assert restored.entries[1][2].value() == 5
+    assert restored.fields.minimize[1].isChecked()
+    restored.fields.minimize[1].click()
+    assert restored.fields.entries[1][2].value() == 5
 
 
 def test_minimize_summary_and_strict_boundary(app, window):
@@ -535,7 +586,7 @@ def test_full_sweep_toggle_and_board_faces(app, window):
 def test_html_offline(window, tmp_path, monkeypatch):
     page = tutorial()
     assert page.count("data:image/png;base64,") == 5
-    assert "3.31%" in page
+    assert all(s in page for s in ("3.31%", "튜닝 실행", "선택 목표", "공통 복원", "Ctrl+Enter"))
     for name, html in [("help", page), ("report", report(window.project))]:
         dlg = HtmlDialog(window, "Test", html, "guide.html")
         assert "SPD PI ADJUST" in dlg.browser.toPlainText().upper()

@@ -283,6 +283,12 @@ def test_excluded_sites_do_not_determine_active_coverage(project):
 
 def test_zero_mean_on_excluded_channel_does_not_block_other_channels(project):
     project.network.z[:, [p.index for p in project.ports if p.channel == "VIO"]] = 0
+    project.calculate(project.ports, project.targets, False, preview=True)
+    assert project.preview and "평균" in project.channels[1].reason
+    assert not project.removed and not any(c.met or c.needs_search for c in project.channels)
+    with pytest.raises(ValueError, match="VIO.*평균"):
+        project.calculate(project.ports, project.targets, False)
+    assert project.preview and not project.removed
     project.calculate(project.ports, project.targets, False, settings={"VIO": ChannelSetting(False)})
     assert len(project.removed) == 10 and "평균" in project.channels[1].reason
     with pytest.raises(ValueError, match="VIO.*평균"):
