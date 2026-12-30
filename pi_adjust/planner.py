@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from functools import cache
 from itertools import combinations, product
 
 import numpy as np
@@ -29,7 +30,7 @@ class Target:
 
     @property
     def label(self):
-        return "1% 최소화 (<3%)" if self.minimize else f"≤ {self.percent:g}%"
+        return "1% 최소화 (<3%)" if self.minimize else f"≤ {self.percent:.10g}%"
 
     def accepts(self, value):
         return bool(value <= (MINIMIZE_BOUND if self.minimize else self.percent))
@@ -39,8 +40,24 @@ class Target:
         if self.minimize and self.accepts(value) and float(shown) == MINIMIZE_LIMIT:
             return "<" + shown
         if not self.minimize and not self.accepts(value) and float(shown) <= self.percent:
-            return f">{self.percent:g}"
+            return f">{self.percent:.10g}"
         return shown
+
+
+@dataclass(frozen=True)
+class ChannelSetting:
+    enabled: bool = True
+    targets: tuple[Target, ...] | None = None  # None follows the common targets.
+
+
+def validate_targets(targets):
+    if not 1 <= len(targets) <= 3 or len({t.mhz for t in targets}) != len(targets):
+        raise ValueError("서로 다른 주파수 1~3개를 지정하세요.")
+    if any(
+        not math.isfinite(t.mhz) or t.mhz <= 0 or not math.isfinite(t.percent) or t.percent < 0
+        for t in targets
+    ):
+        raise ValueError("주파수는 양수, 목표 편차는 0 이상으로 입력하세요.")
 
 
 def deviation(values):
@@ -74,14 +91,16 @@ def covers(samples, hz) -> bool:
     return bool(len(samples) and hz.size and samples[0] <= hz.min() and hz.max() <= samples[-1])
 
 
-def sample(network: Network, hz: np.ndarray) -> np.ndarray:
+def sample(network: Network, hz: np.ndarray, indices=None) -> np.ndarray:
     hz = snap(network.hz, hz)
     if not covers(network.hz, hz):
         raise ValueError(
             f"Touchstone 범위를 벗어난 목표입니다. "
             f"측정 범위 {network.hz[0] / 1e6:g} ~ {network.hz[-1] / 1e6:g} MHz"
         )
-    return np.array([np.interp(hz, network.hz, z) for z in network.z.T])
+    if indices is None:
+        indices = range(network.z.shape[1])
+    return np.array([np.interp(hz, network.hz, network.z[:, i]) for i in indices])
 
 
 def model_library(board: Board) -> tuple[dict[str, Model], list[str]]:
@@ -181,12 +200,20 @@ class Rail:
 class Channel:
     name: str
     rails: tuple[Rail, ...]
-    limits: np.ndarray
+    targets: tuple[Target, ...]
     reason: str = ""
+    enabled: bool = True
 
     def __post_init__(self):
         self.before = np.abs([r.original for r in self.rails])
-        self.initial = deviation(self.before)
+        try:
+            self.initial = deviation(self.before)
+        except ValueError as exc:
+            if self.enabled:
+                raise ValueError(f"{self.name} · {exc}") from exc
+            self.reason = str(exc)
+            self.initial = np.full(len(self.targets), np.nan)
+        self.limits = np.array([t.percent for t in self.targets])
         self.minimize = self.limits == 1
         self.bounds = np.where(self.minimize, MINIMIZE_BOUND, self.limits)
         self.refs = {c.ref for r in self.rails for c in r.caps}
@@ -194,7 +221,7 @@ class Channel:
             c.ref
             for r in self.rails
             for c in r.caps
-            if c.adjustable and c.ref in r.branches and r.count > 1 and not self.reason
+            if self.enabled and not self.reason and c.adjustable and c.ref in r.branches and r.count > 1
         }
         self.suggested = frozenset()
         self.set_removed(set())
@@ -202,6 +229,12 @@ class Channel:
     def set_removed(self, refs):
         if not set(refs) <= self.eligible:
             raise ValueError("이 채널에서 제거할 수 없는 부품입니다.")
+        if not refs:
+            self.removed = frozenset()
+            self.after = self.before.copy()
+            self.predicted = self.initial.copy()
+            self.removal_warnings = []
+            return
         after = []
         warnings = []
         for rail in self.rails:
@@ -227,7 +260,7 @@ class Channel:
 
     @property
     def met(self):
-        return not self.reason and bool(np.all(self.predicted <= self.bounds))
+        return self.enabled and not self.reason and bool(np.all(self.predicted <= self.bounds))
 
     @property
     def needs_search(self):
@@ -428,17 +461,10 @@ def plan(
     models: dict[str, Model],
     allow_larger=False,
     engine: Engine | None = None,
+    settings: dict[str, ChannelSetting] | None = None,
 ) -> list[Channel]:
-    if not 1 <= len(targets) <= 3 or len({t.mhz for t in targets}) != len(targets):
-        raise ValueError("서로 다른 주파수 1~3개를 지정하세요.")
-    if any(
-        not math.isfinite(t.mhz) or t.mhz <= 0 or not math.isfinite(t.percent) or t.percent < 0
-        for t in targets
-    ):
-        raise ValueError("주파수는 양수, 목표 편차는 0 이상으로 입력하세요.")
-    hz = snap(network.hz, [t.mhz * 1e6 for t in targets])
-    limits = np.array([t.percent for t in targets])
-    base = sample(network, hz)
+    validate_targets(targets)
+    settings = settings or {}
     groups = defaultdict(list)
     seen = set()
     used = set()
@@ -452,24 +478,50 @@ def plan(
             raise ValueError(f"중복된 채널·SITE 또는 NET입니다. 포트 연결을 확인하세요. ({p.net})")
         seen.add((p.channel, p.site))
         used.add(p.net)
-        sites.add(p.site)
+        if p.channel not in settings or settings[p.channel].enabled:
+            sites.add(p.site)
         groups[p.channel].append(p)
-    if not groups or len(sites) < 2:
+    if not groups or len(sites) == 1:  # Zero active sites is the read-only, all-excluded view.
         raise ValueError("비교할 DUT SITE가 2개 이상 필요합니다. 포트 연결을 확인하세요.")
     by_net = defaultdict(list)
     for c in board.caps:
         by_net[c.net].append(c)
-    z_models = {}
-    for part, model in models.items():
-        try:
-            z_models[part] = model.impedance(hz)
-        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-            continue
+
+    @cache
+    def impedances(frequencies):
+        result = {}
+        for part, model in models.items():
+            try:
+                result[part] = model.impedance(frequencies)
+            except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+                continue
+        return result
+
     channels = []
     for name, group in groups.items():
+        setting = settings.get(name, ChannelSetting())
+        goals = targets if setting.targets is None else setting.targets
+        group.sort(key=lambda p: (len(p.site), p.site))
+        try:
+            if setting.targets is not None:
+                validate_targets(goals)
+            hz = snap(network.hz, [t.mhz * 1e6 for t in goals])
+            if not setting.enabled and not covers(network.hz, hz):
+                # An unused common target can lie outside this sweep. Show an actual sample.
+                positive = network.hz[network.hz > 0]
+                if len(positive):
+                    hz = positive[[np.argmin(abs(positive - hz[0]))]]
+                    goals = (Target(hz[0] / 1e6, goals[0].percent),)
+            base = sample(network, hz, [p.index for p in group])
+        except ValueError as exc:
+            raise ValueError(f"{name} · {exc}") from exc
+        z_models = impedances(tuple(hz)) if setting.enabled else {}
         rails = []
-        for p in sorted(group, key=lambda x: (len(x.site), x.site)):
+        for p, original in zip(group, base):
             caps = tuple(by_net[p.net])
+            if not setting.enabled:
+                rails.append(Rail(p, caps, original, {}, "", hz))
+                continue
             active = [c for c in caps if c.active]
             issue = ""
             if not active:
@@ -483,10 +535,10 @@ def plan(
             branches = (
                 {} if issue else {c.ref: branch_y(z_models[c.part], hz, c.distance) for c in active}
             )
-            rails.append(Rail(p, caps, base[p.index], branches, issue, hz))
-        missing = sites - {p.site for p in group}
+            rails.append(Rail(p, caps, original, branches, issue, hz))
+        missing = sites - {p.site for p in group} if setting.enabled else set()
         issue = "누락 SITE " + ", ".join(sorted(missing)) if missing else ""
-        channel = Channel(name, tuple(rails), limits, issue)
+        channel = Channel(name, tuple(rails), goals, issue, setting.enabled)
         channels.append(channel)
     pending = [ch for ch in channels if ch.needs_search]
     if engine and engine.limit > 1 and engine.pool and len(pending) > 1:

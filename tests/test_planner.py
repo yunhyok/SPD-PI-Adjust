@@ -7,7 +7,17 @@ import pytest
 
 from pi_adjust import __version__
 from pi_adjust.matching import choose, match_ports, selection_issue
-from pi_adjust.planner import Channel, Rail, Target, covers, deviation, recommend, sample, snap
+from pi_adjust.planner import (
+    Channel,
+    ChannelSetting,
+    Rail,
+    Target,
+    covers,
+    deviation,
+    recommend,
+    sample,
+    snap,
+)
 from pi_adjust.project import Project, report
 from pi_adjust.spd import export_spd, parse_spd
 from pi_adjust.spice import format_cap, number, parse_model
@@ -211,6 +221,102 @@ def test_three_targets_interpolation_and_bounds(project):
     assert project.targets == targets
 
 
+def test_channel_goals_match_independent_runs_and_survive_port_edits(project):
+    core = (Target(195.1, 6), Target(100, 1), Target(50, 7))
+    io = (Target(50, 0.5),)
+    expected = {}
+    for name, goals in (("VCORE", core), ("VIO", io)):
+        project.calculate(project.ports, goals, True)
+        expected[name] = next(c for c in project.channels if c.name == name)
+    settings = {"VCORE": ChannelSetting(targets=core)}
+    project.calculate(project.ports, io, True, settings=settings)
+    for c in project.channels:
+        other = expected[c.name]
+        assert c.targets == other.targets and c.suggested == other.suggested
+        np.testing.assert_array_equal(c.before, other.before)
+        np.testing.assert_array_equal(c.after, other.after)
+    assert len(project.removed) == 12
+    ports = list(project.ports)
+    ports[0] = replace(ports[0], dut=False)
+    ports[8] = replace(ports[8], dut=True)
+    project.calculate(ports, (Target(100, 9),), False)
+    assert {c.name: c.targets for c in project.channels} == {"VCORE": core, "VIO": (Target(100, 9),)}
+
+
+def test_excluded_channel_preserves_original_and_never_exports(project, tmp_path):
+    ref = next(iter(project.removed))
+    settings = {"VCORE": ChannelSetting(False, (Target(195.1, 1),))}
+    project.calculate(project.ports, (Target(50, 0.5),), True, settings=settings)
+    core, io = project.channels
+    assert project.active_channels == [io]
+    assert not (core.met or core.eligible or core.suggested or core.removed or core.needs_search)
+    assert not any(r.branches for r in core.rails)
+    np.testing.assert_array_equal(core.before, core.after)
+    with pytest.raises(ValueError):
+        core.set_removed({ref})
+    assert len(project.removed) == 1 and project.removed == io.removed
+    output = tmp_path / "selected.spd"
+    export_spd(project.board, project.removed, output)
+    active = {c.ref: c.active for c in parse_spd(output).caps}
+    assert {c.ref for c in project.board.caps if c.active != active[c.ref]} == io.removed
+    project.compare(project.network, project.ports + (core.rails[0].port,))
+    assert set(project.measured) == {"VIO"}
+    html = report(project)
+    assert "PI 조정 제외 · 원본 유지　VCORE" in html
+    assert "195.1 MHz" not in html and "1% 최소화" not in html and "미포함" not in html
+    project.calculate(project.ports, project.targets, True, settings={})
+    assert all(c.enabled and c.targets == project.targets for c in project.channels)
+
+
+def test_excluded_sites_do_not_determine_active_coverage(project):
+    before = project.removed
+    ports = tuple(
+        replace(p, site="9") if p.channel == "VIO" and p.site == "0" else p for p in project.ports
+    )
+    project.calculate(ports, project.targets, False, settings={"VIO": ChannelSetting(False)})
+    assert project.removed == before and not project.active_channels[0].reason
+    incomplete = tuple(p for p in ports if p.channel == "VIO" or p.site == "0")
+    with pytest.raises(ValueError, match="SITE"):
+        project.calculate(incomplete, project.targets, False)
+    assert project.removed == before
+
+
+def test_zero_mean_on_excluded_channel_does_not_block_other_channels(project):
+    project.network.z[:, [p.index for p in project.ports if p.channel == "VIO"]] = 0
+    project.calculate(project.ports, project.targets, False, settings={"VIO": ChannelSetting(False)})
+    assert len(project.removed) == 10 and "평균" in project.channels[1].reason
+    with pytest.raises(ValueError, match="VIO.*평균"):
+        project.calculate(project.ports, project.targets, False, settings={})
+    assert not project.channels[1].enabled
+
+
+def test_partial_reanalysis_only_samples_matching_goals_and_errors_are_atomic(project):
+    core = (Target(195.1, 1), Target(100, 9))
+    settings = {"VCORE": ChannelSetting(targets=core)}
+    project.calculate(project.ports, (Target(50, 4),), False, settings=settings)
+    io = tuple(q for q in project.ports if q.channel == "VIO" and q.dut)
+    ts = project.network
+    narrow = replace(ts, hz=np.array([50e6]), z=sample(ts, [50e6]).T)
+    project.compare(narrow, io)
+    assert set(project.measured) == {"VIO"}
+    assert not any("재해석 195.1" in w for w in project.issues())
+    with pytest.raises(ValueError, match="VCORE.*범위"):
+        project.compare(narrow, project.ports)
+    for bad in ((), (Target(100, 5), Target(100, 1)), (Target(2000, 5),)):
+        with pytest.raises(ValueError, match="VCORE"):
+            project.calculate(
+                project.ports, project.targets, True, settings={"VCORE": ChannelSetting(targets=bad)}
+            )
+    assert project.settings == settings and project.actual[0] is narrow
+    project.compare(ts, project.ports)
+    for c in project.channels:
+        np.testing.assert_allclose(project.measured[c.name][0], c.before)
+    project.channels[0].predicted[0] = 2.99
+    project.measured["VCORE"][1][0] = 3
+    assert any("VCORE · 195.1 MHz · 예상 충족 → 재해석 미달" in w for w in project.comparison_warnings)
+    assert "<td>VCORE</td><td>100</td><td>9</td>" in report(project)
+
+
 def test_targets_on_samples_despite_unit_rounding(project):
     hz = np.array([0.0082, 0.0157, 0.1]) * 1e9  # as converted from a GHz file
     assert hz[0] > 8.2 * 1e6 and hz[1] < 15.7 * 1e6
@@ -322,17 +428,17 @@ def _rail(project, index, original, impedance, count=2):
 def test_minimize_continues_inside_one_and_three_percent(project, start, branch, count):
     rail = _rail(project, 0, start, branch, count)
     fixed = _rail(project, 1, 100j, 1j, 0)
-    ch = Channel("supply", (rail, fixed), np.array([1]))
+    ch = Channel("supply", (rail, fixed), (Target(100, 1),))
     assert ch.met and ch.needs_search
     recommend(ch, project.models)
     assert len(ch.removed) == count - 1
     assert ch.predicted[0] == pytest.approx(0)
     assert ch.met and not ch.increased_peak
     for limit in (3, 5):
-        ordinary = Channel("supply", (rail, fixed), np.array([limit]))
+        ordinary = Channel("supply", (rail, fixed), (Target(100, limit),))
         recommend(ordinary, project.models)
         assert not ordinary.removed
-    equal = Channel("supply", (replace(rail, original=fixed.original), fixed), np.array([1]))
+    equal = Channel("supply", (replace(rail, original=fixed.original), fixed), (Target(100, 1),))
     recommend(equal, project.models)
     assert not equal.removed
 
@@ -346,7 +452,7 @@ def test_minimize_can_use_larger_inside_three_percent(project):
         branches={small.ref: np.array([-2j / 9]), big.ref: np.array([-4j / 9])},
     )
     fixed = _rail(project, 1, 100j, 1j, 0)
-    ch = Channel("supply", (rail, fixed), np.array([1]))
+    ch = Channel("supply", (rail, fixed), (Target(100, 1),))
     recommend(ch, project.models)
     assert ch.met and ch.removed == {small.ref} and 1 < ch.predicted[0] < 3
     recommend(ch, project.models, True)
@@ -361,7 +467,7 @@ def test_minimize_preserves_other_goals_with_joint_step(project, count):
     a = _rail(project, 0, [90j, -97j, 97j], scale * np.array([10, 4, 3]), count)
     b = _rail(project, 1, [90j, 97j, -97j], scale * np.array([10, 3, 4]), count)
     fixed = _rail(project, 2, [100j] * 3, [1j] * 3, 0)
-    ch = Channel("supply", (a, b, fixed), np.array([1, 3, 3]))
+    ch = Channel("supply", (a, b, fixed), (Target(100, 1), Target(50, 3), Target(200, 3)))
     for r in (a, b):
         ch.set_removed({r.caps[0].ref})
         assert max(ch.predicted[1:]) > 3
@@ -394,7 +500,7 @@ def test_minimize_boundary_including_actual_report(project):
 def test_large_removal_warns_without_count_cap(project):
     rail = _rail(project, 0, 99j, 60j, 60)
     fixed = _rail(project, 1, 100j, 1j, 0)
-    ch = Channel("supply", (rail, fixed), np.array([1]))
+    ch = Channel("supply", (rail, fixed), (Target(100, 1),))
     recommend(ch, project.models)
     assert len(ch.removed) == 30 and ch.met
     assert any("대량 제거 30/60개" in w for w in ch.removal_warnings)
@@ -439,7 +545,7 @@ def test_larger_allowed_only_when_small_fails(project):
         np.array([1e8]),
     )
     other = Rail(Port(1, "B"), (), np.array([0.04j]), {}, "", np.array([1e8]))
-    ch = Channel("supply", (r, other), np.array([5]))
+    ch = Channel("supply", (r, other), (Target(100, 5),))
     recommend(ch, project.models, False)
     assert not ch.met and not ch.removed
     recommend(ch, project.models, True)

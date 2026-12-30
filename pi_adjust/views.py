@@ -146,7 +146,7 @@ class Sweep(QWidget):
             p.drawPolyline(points)
             if len(points) == 1:
                 p.drawEllipse(points[0], 2, 2)
-        for i in order:
+        for i in order if self.channel.enabled else ():
             color = QColor(COLORS[i % len(COLORS)])
             if len(order) > len(COLORS) and self.selected not in (-1, i):
                 color.setAlpha(65)
@@ -168,7 +168,11 @@ class Sweep(QWidget):
                     )
                 )
         p.setPen(QColor("#c8d2e2"))
-        caption = "실선  원본     ◇  제거 후 예상" + ("     파선  재해석" if self.actual else "")
+        caption = "실선  원본" + (
+            "     ◇  제거 후 예상" if self.channel.enabled else "     PI 조정 제외"
+        )
+        if self.actual:
+            caption += "     파선  재해석"
         p.drawText(
             QRectF(88, 3, self.width() - 100, 21),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,

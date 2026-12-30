@@ -11,7 +11,7 @@ import numpy as np
 from . import __version__
 from .compute import Engine
 from .matching import choose, match_ports
-from .planner import Target, deviation, model_library, plan, sample, snap
+from .planner import ChannelSetting, Target, deviation, model_library, plan, sample, snap
 from .spd import Board, parse_spd
 from .spice import format_cap
 from .touchstone import Network, read_network
@@ -29,6 +29,7 @@ class Project:
         self.rows = match_ports(self.board, self.network)
         self.ports = choose(self.rows)
         self.warnings = [*self.board.warnings, *self.network.warnings, *issues]
+        self.settings: dict[str, ChannelSetting] = {}
         self.channels = []
         self.actual = None
         self.measured = {}
@@ -59,23 +60,30 @@ class Project:
         )
         return project
 
-    def calculate(self, ports, targets: tuple[Target, ...], larger, engine=None):
-        channels = plan(self.board, self.network, ports, targets, self.models, larger, engine)
+    def calculate(self, ports, targets: tuple[Target, ...], larger, engine=None, *, settings=None):
+        settings = self.settings if settings is None else settings.copy()
+        channels = plan(self.board, self.network, ports, targets, self.models, larger, engine, settings)
+        self.settings = settings
         self.ports, self.targets, self.larger, self.channels = ports, targets, larger, channels
         self.clear_actual()
+
+    @property
+    def active_channels(self):
+        return [c for c in self.channels if c.enabled]
 
     def clear_actual(self):
         self.actual = None
         self.measured = {}
 
     def compare(self, network, ports):
-        lookup = {p.net: p.index for p in ports if p.dut}
-        if len(lookup) != sum(p.dut for p in ports):
+        active = self.active_channels
+        nets = {r.port.net for c in active for r in c.rails}
+        selected = [p for p in ports if p.dut and p.net in nets]
+        lookup = {p.net: p.index for p in selected}
+        if len(lookup) != len(selected):
             raise ValueError("재해석 결과에 중복된 NET이 있습니다. 포트 연결을 확인하세요.")
-        hz = np.array([t.mhz * 1e6 for t in self.targets])
-        data = abs(sample(network, hz))
         measured = {}
-        for c in self.channels:
+        for c in active:
             indices = [lookup[r.port.net] for r in c.rails if r.port.net in lookup]
             if not indices:
                 continue
@@ -83,10 +91,13 @@ class Project:
                 raise ValueError(
                     f"{c.name} 재해석에 일부 SITE가 누락되었습니다. 포트 연결을 확인하세요."
                 )
-            values = data[indices]
-            measured[c.name] = (values, deviation(values))
+            try:
+                values = abs(sample(network, [t.mhz * 1e6 for t in c.targets], indices))
+                measured[c.name] = (values, deviation(values))
+            except ValueError as exc:
+                raise ValueError(f"{c.name} · {exc}") from exc
         if not measured:
-            raise ValueError("재해석 결과에 원본과 일치하는 채널이 없습니다. 포트 연결을 확인하세요.")
+            raise ValueError("재해석 결과에 일치하는 조정 채널이 없습니다. 포트 연결을 확인하세요.")
         self.actual = network, lookup
         self.measured = measured
 
@@ -97,38 +108,39 @@ class Project:
 
     @property
     def removed(self):
-        return set().union(*(ch.removed for ch in self.channels))
+        return set().union(*(ch.removed for ch in self.active_channels))
 
     @property
     def removal_warnings(self):
-        return [w for c in self.channels for w in c.removal_warnings]
+        return [w for c in self.active_channels for w in c.removal_warnings]
 
     @property
     def comparison_warnings(self):
         warnings = []
-        for c in self.channels:
+        for c in self.active_channels:
             if c.reason or c.name not in self.measured:
                 continue
-            for t, predicted, actual in zip(self.targets, c.predicted, self.measured[c.name][1]):
+            for t, predicted, actual in zip(c.targets, c.predicted, self.measured[c.name][1]):
                 if t.accepts(predicted) != t.accepts(actual):
                     change = (
                         "예상 충족 → 재해석 미달" if t.accepts(predicted) else "예상 미달 → 재해석 충족"
                     )
                     warnings.append(
-                        f"{c.name} · {t.mhz:g} MHz · {change} ({t.display(predicted)}% → {t.display(actual)}%)"
+                        f"{c.name} · {t.mhz:.10g} MHz · {change} ({t.display(predicted)}% → {t.display(actual)}%)"
                     )
         return warnings
 
     def issues(self):
         problems = self.warnings + self.comparison_warnings + self.removal_warnings
+        active = self.active_channels
         if missing := self.missing_net_count:
             problems.append(f"SPD의 선택된 DUT NET 중 {missing}개가 Touchstone에 연결되지 않았습니다.")
         if self.actual:
             problems.extend(f"재해석 · {w}" for w in self.actual[0].warnings)
-            skipped = [c.name for c in self.channels if c.name not in self.measured]
+            skipped = [c.name for c in active if c.name not in self.measured]
             if skipped:
                 problems.append("재해석 비교에서 제외된 채널 · " + ", ".join(skipped))
-        for c in self.channels:
+        for c in active:
             if c.reason:
                 problems.append(f"{c.name} · {c.reason}")
             for r in c.rails:
@@ -138,15 +150,15 @@ class Project:
                     problems.append(f"{r.port.net} · {r.reason}")
             if c.increased_peak:
                 problems.append(f"{c.name} · 수동 변경으로 예상 최댓값 증가")
-        hz = [t.mhz * 1e6 for t in self.targets]
-        sweeps = [("", self.network.hz)]
+        sweeps = [("", self.network.hz, active)]
         if self.actual:
-            sweeps.append(("재해석 ", self.actual[0].hz))
-        exact = [np.isin(snap(samples, hz), samples) for _, samples in sweeps]
-        for j, t in enumerate(self.targets):
-            for (prefix, _), hit in zip(sweeps, exact):
-                if not hit[j]:
-                    problems.append(f"{prefix}{t.mhz:g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
+            sweeps.append(("재해석 ", self.actual[0].hz, [c for c in active if c.name in self.measured]))
+        for prefix, samples, channels in sweeps:
+            mhz = sorted({t.mhz for c in channels for t in c.targets})
+            exact = np.isin(snap(samples, [f * 1e6 for f in mhz]), samples)
+            for f, hit in zip(mhz, exact):
+                if not hit:
+                    problems.append(f"{prefix}{f:.10g} MHz · 복소 Z를 인접 샘플 사이에서 선형 보간")
         return problems
 
 
@@ -158,6 +170,8 @@ def _table(head, rows):
 
 def report(project: Project):
     board, network = project.board, project.network
+    active = project.active_channels
+    excluded = [c.name for c in project.channels if not c.enabled]
     res = [
         """<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SPD PI Adjust · 제거 검토</title>
     <style>body{font-family:'Malgun Gothic',sans-serif;background:#1d2025;color:#eceef1;margin:24px;font-size:11pt}
@@ -177,6 +191,8 @@ def report(project: Project):
             "평면 전류와 변경 후 상호 결합은 재해석하지 않습니다.</p>"
         ),
     ]
+    if excluded:
+        res.append(f"<p>PI 조정 제외 · 원본 유지　{escape(', '.join(excluded))}</p>")
     if project.unselected_count:
         res.append(
             f"<p>SPD Decap {len(board.caps):,}개 중 미선택 NET 소속 {project.unselected_count:,}개. "
@@ -184,14 +200,14 @@ def report(project: Project):
         )
     if project.actual:
         res.append(f"<p>사용자가 연결한 재해석 파일　{escape(project.actual[0].path.name)}</p>")
-        if len(project.measured) < len(project.channels):
+        if len(project.measured) < len(active):
             res.append(
-                f"<p><b>전체 {len(project.channels)}개 중 {len(project.measured)}개 채널만 재해석 비교. "
+                f"<p><b>조정 대상 전체 {len(active)}개 중 {len(project.measured)}개 채널만 재해석 비교. "
                 "미포함 채널은 판정에서 제외합니다.</b></p>"
             )
     if project.processing:
         res.append(f"<p>입력 처리　{escape(project.processing)}</p>")
-    if any(t.minimize for t in project.targets):
+    if any(t.minimize for c in active for t in c.targets):
         res.append(
             "<p><b>1% 최소화</b>는 편차 3% 미만을 충족으로 판정하고, 그 안에서도 0%에 더 가깝게 조정합니다.</p>"
         )
@@ -211,15 +227,15 @@ def report(project: Project):
     summaries = []
     details = []
     changes = []
-    for ch in project.channels:
+    for ch in active:
         ref = project.measured.get(ch.name)
-        for j, t in enumerate(project.targets):
+        for j, t in enumerate(ch.targets):
             status = ch.reason or ("예상 충족" if t.accepts(ch.predicted[j]) else "미달")
             summaries.append(
                 [
                     ch.name,
-                    f"{t.mhz:g}",
-                    t.label if t.minimize else f"{t.percent:g}",
+                    f"{t.mhz:.10g}",
+                    t.label if t.minimize else f"{t.percent:.10g}",
                     "—" if ch.reason else t.display(ch.initial[j]),
                     "—" if ch.reason else t.display(ch.predicted[j]),
                     t.display(ref[1][j]) if ref and not ch.reason else "—",
@@ -244,7 +260,7 @@ def report(project: Project):
                         p.site,
                         f"{p.index + 1} → {project.actual[1][p.net] + 1}" if ref else p.index + 1,
                         project.rows[p.index].side or "수동",
-                        f"{t.mhz:g}",
+                        f"{t.mhz:.10g}",
                         f"{ch.before[i, j] * 1000:.4f}",
                         f"{ch.after[i, j] * 1000:.4f}",
                         f"{ref[0][i, j] * 1000:.4f}" if ref else "—",
@@ -273,13 +289,15 @@ def report(project: Project):
         res.append(
             "<p>오차는 예상 편차에서 재해석 편차를 뺀 값입니다. 포트 번호는 원본 → 재해석 순입니다.</p>"
         )
-    res.append(_table(headers, summaries))
+    res.append(_table(headers, summaries) if summaries else "<p>조정 대상 없음</p>")
     res.append('<h2><a name="sites"></a>02 / SITE별 |Zii| (mΩ) 및 장착 수량</h2>')
     res.append(
         _table(
             ["NET", "SITE", "포트", "원본 방향", "MHz", "원본", "예상", "재해석", "기존", "잔여"],
             details,
         )
+        if details
+        else "<p>조정 대상 없음</p>"
     )
     res.append('<h2><a name="changes"></a>03 / 새 SPD에서 비활성화할 부품 · 좌표와 거리 (mm)</h2>')
     res.append(

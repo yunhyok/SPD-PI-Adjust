@@ -6,7 +6,7 @@ import pytest
 from pi_adjust import touchstone
 from pi_adjust.compute import MAX_WORKERS, Engine, Inverter
 from pi_adjust.cuda import Cuda, CudaError, CudaValidationError
-from pi_adjust.planner import Target
+from pi_adjust.planner import ChannelSetting, Target
 from pi_adjust.project import Project
 
 DEMO = Path(__file__).resolve().parents[1] / "examples"
@@ -86,10 +86,14 @@ def test_processes_preserve_wrapped_frequencies_and_recommendations(monkeypatch,
         np.testing.assert_array_equal(baseline.network.z, parallel.network.z)
         np.testing.assert_array_equal(baseline.network.hz, parallel.network.hz)
         assert baseline.ports == parallel.ports
-        for limit in (0.5, 1):
+        for limit, settings in (
+            (0.5, {}),
+            (1, {}),
+            (1, {"VIO": ChannelSetting(targets=(Target(50, 0.5),))}),
+        ):
             targets = (Target(100, limit), Target(53, 5))
-            baseline.calculate(baseline.ports, targets, True)
-            parallel.calculate(parallel.ports, targets, True, engine)
+            baseline.calculate(baseline.ports, targets, True, settings=settings)
+            parallel.calculate(parallel.ports, targets, True, engine, settings=settings)
             assert parallel.removed == baseline.removed
             assert [c.suggested for c in parallel.channels] == [c.suggested for c in baseline.channels]
         bad = tmp_path / "bad.s12p"

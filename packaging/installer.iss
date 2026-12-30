@@ -1,7 +1,7 @@
 #define AppName "SPD PI Adjust"
 #define AppExe "SPD PI Adjust.exe"
 #ifndef AppVersion
-  #define AppVersion "0.4.1"
+  #define AppVersion "0.5.0"
 #endif
 
 [Setup]

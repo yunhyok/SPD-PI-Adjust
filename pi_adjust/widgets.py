@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from .compute import AUTO_WORKERS, MAX_WORKERS
 from .matching import choose, net_names, selection_issue
-from .planner import Target, covers
+from .planner import ChannelSetting, Target, covers, validate_targets
 from .touchstone import _port
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -85,7 +85,8 @@ def theme(app):
     QLabel[role="note"] {color:#bac6d6;font-size:9pt}
     QLabel[role="accent"] {color:#93c6ff;font-weight:600}
     QLabel[role="warn"] {color:#ffbe76}
-    QCheckBox::indicator:unchecked:enabled {background:#1d2025;border:1px solid #8494a8;border-radius:3px}
+    QCheckBox::indicator:unchecked:enabled,QTableWidget::indicator:unchecked:enabled {
+        background:#1d2025;border:1px solid #8494a8;border-radius:3px}
     QCheckBox::indicator:unchecked:focus {border:1px solid #8fc1ff}
     QPushButton,QComboBox,QLineEdit,QDoubleSpinBox,QSpinBox {border:1px solid #58606d;
         border-radius:4px;min-height:22px;padding:4px 9px}
@@ -269,15 +270,25 @@ class Performance(QDialog):
         scaled(self, 540, 420 if project else 285)
 
 
+def target_text(targets):
+    return "   /   ".join(f"{t.mhz:.10g} MHz {t.label}" for t in targets)
+
+
 class Conditions(QDialog):
-    def __init__(self, parent, targets, larger, hz=None):
+    def __init__(
+        self, parent, targets, larger, hz=None, *, ports=(), settings=None, selected="", channel=""
+    ):
         super().__init__(parent)
         self.hz = hz
-        self.setWindowTitle("목표 편차와 제거 조건")
+        self.settings = dict(settings or {})
+        self.names = list(dict.fromkeys(p.channel for p in ports if p.dut))
+        self.setWindowTitle(f"{channel} · 개별 목표" if channel else "목표 편차와 제거 조건")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(13)
-        layout.addWidget(label("모든 채널에 적용할 목표", "title"))
+        layout.setSpacing(9)
+        title = label(f"{channel} · 개별 목표" if channel else "공통 목표", "title")
+        title.setWordWrap(True)
+        layout.addWidget(title)
         layout.addWidget(label("편차 = (최대 |Zii| − 평균 |Zii|) ÷ 평균 |Zii| × 100", "note"))
         if hz is not None:
             layout.addWidget(label(f"입력 범위   {hz[0] / 1e6:g} ~ {hz[-1] / 1e6:g} MHz", "accent"))
@@ -314,10 +325,101 @@ class Conditions(QDialog):
         layout.addWidget(hint)
         self.larger = QCheckBox("큰 용량도 탐색")
         self.larger.setChecked(larger)
-        layout.addWidget(self.larger)
-        layout.addWidget(label("같은 용량에서는 같은 NET의 DUT PAD에 가까운 순으로 제거합니다.", "note"))
-        layout.addWidget(actions(self, "목표 적용"))
-        scaled(self, 560, 440)
+        if not channel:
+            layout.addWidget(self.larger)
+        if self.names:
+            self.channel_options(layout, selected)
+        else:
+            layout.addWidget(
+                label("같은 용량에서는 같은 NET의 DUT PAD에 가까운 순으로 제거합니다.", "note")
+            )
+        layout.addWidget(actions(self, "개별 목표 확인" if channel else "목표 적용"))
+        if self.names:
+            scaled(self, 760, 640)
+        else:
+            scaled(self, 560, 390 if channel else 430)
+
+    def channel_options(self, layout, selected):
+        layout.addSpacing(5)
+        layout.addLayout(
+            row(
+                label("채널별 PI 조정", "title"),
+                None,
+                button("전체 선택", lambda: self.check_all(CHECKED)),
+                button("전체 해제", lambda: self.check_all(Qt.CheckState.Unchecked)),
+            )
+        )
+        self.grid = grid = table(["PI 조정", "PWR 채널", "목표", "주파수와 목표 편차"])
+        grid.setAccessibleName("채널별 PI 조정 여부와 목표")
+        grid.setColumnWidth(0, 86)
+        grid.setColumnWidth(1, 165)
+        grid.setColumnWidth(2, 65)
+        grid.horizontalHeader().setStretchLastSection(True)
+        grid.setRowCount(len(self.names))
+        for i, name in enumerate(self.names):
+            enabled = self.settings.get(name, ChannelSetting()).enabled
+            cell(grid, i, 0, "", tip=f"{name} PI 조정").setCheckState(
+                CHECKED if enabled else Qt.CheckState.Unchecked
+            )
+            cell(grid, i, 1, name, left=True)
+        layout.addWidget(grid, 1)
+        self.edit_goal = button("개별 목표…", self.edit_channel)
+        self.reset_goal = button("공통으로 복원", lambda: self.set_override(None))
+        note = label("체크 해제 시 원본 장착 상태 유지", "note")
+        layout.addLayout(row(note, None, self.edit_goal, self.reset_goal))
+        grid.cellDoubleClicked.connect(lambda _, j: self.edit_channel() if j else None)
+        grid.itemChanged.connect(self.refresh_channels)
+        grid.currentCellChanged.connect(self.update_actions)
+        for on, mhz, percent in self.entries:
+            on.toggled.connect(self.refresh_channels)
+            mhz.valueChanged.connect(self.refresh_channels)
+            percent.valueChanged.connect(self.refresh_channels)
+        grid.setCurrentCell(self.names.index(selected) if selected in self.names else 0, 1)
+        self.refresh_channels()
+
+    def check_all(self, state):
+        self.grid.blockSignals(True)
+        for i in range(len(self.names)):
+            self.grid.item(i, 0).setCheckState(state)
+        self.grid.blockSignals(False)
+        self.refresh_channels()
+
+    def refresh_channels(self):
+        grid = self.grid
+        grid.blockSignals(True)
+        common = self.goals()
+        for i, name in enumerate(self.names):
+            item = grid.item(i, 0)
+            enabled = item.checkState() == CHECKED
+            item.setText("조정" if enabled else "제외")
+            setting = replace(self.settings.get(name, ChannelSetting()), enabled=enabled)
+            self.settings[name] = setting
+            cell(grid, i, 2, "개별" if setting.targets else "공통")
+            text = target_text(setting.targets or common) if enabled else "원본 유지"
+            cell(grid, i, 3, text, left=True)
+        grid.blockSignals(False)
+        self.update_actions()
+
+    def update_actions(self):
+        name = self.names[self.grid.currentRow()]
+        setting = self.settings.get(name, ChannelSetting())
+        self.edit_goal.setEnabled(setting.enabled)
+        self.reset_goal.setEnabled(setting.enabled and bool(setting.targets))
+
+    def edit_channel(self):
+        if not self.edit_goal.isEnabled():
+            return
+        name = self.names[self.grid.currentRow()]
+        dialog = Conditions(
+            self, self.settings[name].targets or self.goals(), False, self.hz, channel=name
+        )
+        if dialog.exec():
+            self.set_override(dialog.targets)
+
+    def set_override(self, targets):
+        name = self.names[self.grid.currentRow()]
+        self.settings[name] = replace(self.settings[name], targets=targets)
+        self.refresh_channels()
 
     @staticmethod
     def minimize_box(on, percent):
@@ -342,16 +444,26 @@ class Conditions(QDialog):
         mode.toggled.connect(toggle)
         return mode
 
+    def goals(self):
+        return tuple(Target(f.value(), v.value()) for active, f, v in self.entries if active.isChecked())
+
     def accept(self):
-        self.targets = tuple(
-            Target(f.value(), v.value()) for active, f, v in self.entries if active.isChecked()
-        )
-        if len({t.mhz for t in self.targets}) != len(self.targets):
-            QMessageBox.warning(self, "목표 확인", "중복된 주파수가 있습니다.")
+        self.targets = self.goals()
+        try:
+            validate_targets(self.targets)
+        except ValueError as exc:
+            QMessageBox.warning(self, "목표 확인", str(exc))
             return
-        if self.hz is not None and not covers(self.hz, [t.mhz * 1e6 for t in self.targets]):
+        settings = {name: s for name, s in self.settings.items() if s != ChannelSetting()}
+        uses_common = not self.names or any(name not in settings for name in self.names)
+        if (
+            uses_common
+            and self.hz is not None
+            and not covers(self.hz, [t.mhz * 1e6 for t in self.targets])
+        ):
             QMessageBox.warning(self, "목표 확인", "Touchstone 입력 범위 안의 주파수를 지정하세요.")
             return
+        self.settings = settings
         super().accept()
 
 

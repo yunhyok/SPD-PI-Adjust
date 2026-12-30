@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QToolTip
 
 from pi_adjust.app import AMBER, GREEN, Window
 from pi_adjust.artwork import read_artwork
-from pi_adjust.planner import Target
+from pi_adjust.planner import ChannelSetting, Target
 from pi_adjust.project import Project, report
 from pi_adjust.spd import parse_spd
 from pi_adjust.widgets import (
@@ -193,6 +193,158 @@ def test_conditions_and_tabs(app, window):
     w.query.clear()
     w.groups.setCurrentCell(0, 0)
     assert w.current.name == "VCORE"
+
+
+def test_channel_setup_before_search_and_reenable(app, window, monkeypatch):
+    w = window
+    p = w.project
+    messages = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: messages.append(a[-1]))
+    monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
+
+    def configure(d):
+        d.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        d.show()
+        app.processEvents()
+        if not d.names:
+            assert "VIO" in d.windowTitle() and not d.larger.isVisible()
+            d.entries[0][1].setValue(2000)
+            d.accept()
+            assert not d.result() and "입력 범위" in messages[-1]
+            d.entries[0][1].setValue(50)
+            d.entries[0][2].setValue(0.5)
+        else:
+            assert not d.settings["VIO"].targets and d.settings["VCORE"].enabled
+            rect = d.grid.visualItemRect(d.grid.item(0, 0))
+            point = rect.center()
+            point.setX(rect.left() + 11)
+            QTest.mouseClick(d.grid.viewport(), Qt.MouseButton.LeftButton, pos=point)
+            assert not d.edit_goal.isEnabled() and "원본 유지" in d.grid.item(0, 3).text()
+            d.grid.setCurrentCell(1, 1)
+            d.edit_goal.click()
+            assert d.grid.item(1, 2).text() == "개별" and d.reset_goal.isEnabled()
+            d.entries[0][2].setValue(6)
+            assert "50 MHz ≤ 0.5%" in d.grid.item(1, 3).text()
+            d.larger.setChecked(True)
+        d.accept()
+        return d.result()
+
+    monkeypatch.setattr(Conditions, "exec", configure)
+    w.demo()
+    finish_jobs(w)
+    assert w.project is not p and w.targets == (Target(100, 6),)
+    core, io = w.project.channels
+    assert not core.enabled and io.targets == (Target(50, 0.5),)
+    assert "제외" in w.groups.item(0, 3).text() and w.groups.item(0, 2).text() == "—"
+    assert "0 / 1" in w.summary.text() and w.sites.isColumnHidden(3)
+    assert w.sweep.channel is core and not w.restore_btn.isEnabled()
+    w.map.toggle.emit("C1/0")
+    w.set_channel({"C1/0"})
+    assert not w.dirty and w.project.removed == io.removed and len(io.removed) == 1
+    d = Conditions(
+        w, w.targets, True, w.project.network.hz, ports=w.project.ports, settings=w.project.settings
+    )
+    d.check_all(Qt.CheckState.Unchecked)
+    d.check_all(CHECKED)
+    d.grid.setCurrentCell(1, 1)
+    assert d.settings["VIO"].targets == io.targets
+    d.reset_goal.click()
+    assert "공통" == d.grid.item(1, 2).text() and "≤ 6%" in d.grid.item(1, 3).text()
+    d.accept()
+    assert not d.settings and w.project.settings["VIO"].targets == io.targets
+
+
+def test_switch_channel_frequency_partial_results_and_save(window, monkeypatch, tmp_path):
+    w = window
+    p = w.project
+    goals = (Target(100, 1), Target(53, 5), Target(50, 8))
+    p.calculate(p.ports, (Target(50, 0.5),), True, settings={"VCORE": ChannelSetting(targets=goals)})
+    p.compare(p.network, p.ports)
+    w.show_project(p)
+    w.resize(900, 600)
+    w.freq.setCurrentIndex(2)
+    w.wide.click()
+    assert w.sweep.index == 2 and w.sweep.targets == goals and not w.sweep.grab().isNull()
+    assert "50 MHz  ≤8%" in w.groups.item(0, 0).text()
+    assert "50 MHz  ≤0.5%" in w.groups.item(1, 0).text()
+    assert "50 MHz" in w.freq.currentText() and "3% 미만" in w.notes.text()
+    w.query.setText("VIO")
+    assert w.current.name == "VIO" and w.freq.count() == 1 and w.sweep.index == 0
+    assert w.sites.item(0, 6).text() == f"{p.measured['VIO'][0][0, 0] * 1000:.3f}"
+    assert w.sweep.actual and not w.grab().isNull()
+    w.query.clear()
+    w.groups.setCurrentCell(0, 0)
+    assert w.freq.currentIndex() == 2
+    w.freq.setCurrentIndex(1)
+    assert "50 MHz" in w.groups.item(1, 0).text()
+    messages = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(tmp_path / "file.spd"), ""))
+    monkeypatch.setattr(w, "confirm", lambda title, text: messages.append(text))
+    w.save()
+    assert "1% 최소화" in messages[0] and "50 MHz ≤ 0.5%" in messages[0]
+
+
+def test_unused_common_goal_cannot_block_a_narrow_sweep(window, monkeypatch):
+    p = window.project
+    network = p.network
+    p = Project(p.board, replace(network, hz=network.hz[:1], z=network.z[:1]))
+    only = p.network.hz[0] / 1e6
+    goals = (Target(only, 7),)
+    d = Conditions(window, window.targets, False, p.network.hz, ports=p.ports)
+    messages = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: messages.append(a[-1]))
+    d.set_override(goals)
+    d.grid.setCurrentCell(1, 1)
+    d.set_override(goals)
+    d.reset_goal.click()
+    d.accept()
+    assert not d.result() and "입력 범위" in messages[-1]
+    d.grid.item(1, 0).setCheckState(Qt.CheckState.Unchecked)
+    d.accept()
+    assert d.result()
+    p.calculate(p.ports, d.targets, False, settings=d.settings)
+    assert p.channels[0].targets == goals and p.channels[1].targets[0].mhz == only
+    assert not p.channels[1].enabled
+
+
+def test_distinct_channel_frequencies_keep_input_precision(window):
+    p = window.project
+    goals = (Target(100.0001, 5), Target(100.0002, 1))
+    p.calculate(p.ports, p.targets, True, settings={"VCORE": ChannelSetting(targets=goals)})
+    window.show_project(p)
+    for i, t in enumerate(goals):
+        window.freq.setCurrentIndex(i)
+        assert str(t.mhz) in window.freq.currentText() and str(t.mhz) in window.groups.item(0, 0).text()
+        assert f"<td>VCORE</td><td>{t.mhz}</td>" in report(p)
+
+
+def test_all_excluded_cancel_and_reopen(window, monkeypatch):
+    w = window
+    p = w.project
+    w.set_channel(set())
+    p.compare(p.network, p.ports)
+
+    def disable(d):
+        d.check_all(Qt.CheckState.Unchecked)
+        d.accept()
+        return d.result()
+
+    monkeypatch.setattr(Conditions, "exec", disable)
+    monkeypatch.setattr(w, "confirm", lambda *a: False)
+    w.conditions()
+    assert w.dirty and p.actual and not p.settings and not w.job
+    monkeypatch.setattr(w, "confirm", lambda *a: True)
+    w.conditions()
+    finish_jobs(w)
+    assert not p.active_channels and not p.actual and not p.removed
+    assert not w.save_btn.isEnabled() and not w.compare_btn.isEnabled()
+    assert "조정 대상 없음" in w.summary.text() and "예상 충족" not in w.notes.text()
+    assert "조정 대상 없음" in report(p) and "미달" not in report(p)
+    monkeypatch.setattr(Conditions, "exec", lambda d: d.accept() or d.result())
+    monkeypatch.setattr(PortDialog, "exec", lambda d: d.accept() or d.result())
+    w.demo()
+    finish_jobs(w)
+    assert len(w.project.active_channels) == 2 and len(w.project.removed) == 10
 
 
 def test_minimize_controls_and_mixed_goals(app, window):
